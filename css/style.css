@@ -1242,6 +1242,11 @@ body.crt-active::after {
   }
 }
 
+@page teacher-report {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
   html, body {
     background: #ffffff !important;
@@ -1305,6 +1310,115 @@ body.crt-active::after {
     font-family: var(--font-ui), sans-serif;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  body.printing-skill #skill-print-area:has(.teacher-report-print) {
+    padding: 0 !important;
+  }
+  #skill-print-area .teacher-report-print {
+    page: teacher-report;
+    background: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    padding: 4px 2px !important;
+    font-family: var(--font-ui), 'Chakra Petch', 'Kanit', sans-serif !important;
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #skill-print-area .teacher-report-print h1,
+  #skill-print-area .teacher-report-print h2,
+  #skill-print-area .teacher-report-print h3 {
+    color: #000000 !important;
+    text-shadow: none !important;
+  }
+  #skill-print-area .teacher-report-print .teacher-report-print-header,
+  #skill-print-area .teacher-report-print .report-print-header {
+    text-align: center;
+    border-bottom: 2px solid #000000 !important;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    color: #000000 !important;
+  }
+  #skill-print-area .teacher-report-print .teacher-report-print-meta,
+  #skill-print-area .teacher-report-print .teacher-report-print-summary,
+  #skill-print-area .teacher-report-print .report-print-meta,
+  #skill-print-area .teacher-report-print .report-print-summary {
+    color: #000000 !important;
+    background: #f8fafc !important;
+    border: 1px solid #000000 !important;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+    font-size: 8.5pt !important;
+  }
+  #skill-print-area .teacher-report-print table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 8.2pt !important;
+    margin-top: 6px;
+  }
+  #skill-print-area .teacher-report-print thead {
+    display: table-header-group;
+  }
+  #skill-print-area .teacher-report-print tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  #skill-print-area .teacher-report-print th,
+  #skill-print-area .teacher-report-print td {
+    border: 1px solid #000000 !important;
+    padding: 3.5px 4.5px !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+    vertical-align: middle;
+  }
+  #skill-print-area .teacher-report-print th {
+    background: #e2e8f0 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  #skill-print-area .teacher-report-print .score-cell-ok {
+    color: #065f46 !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  #skill-print-area .teacher-report-print .score-cell-pending {
+    color: #92400e !important;
+    background: #fef3c7 !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  #skill-print-area .teacher-report-print .score-cell-empty {
+    color: #64748b !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  #skill-print-area .teacher-report-print .score-total-col {
+    background: #f1f5f9 !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+    border-left: 2px solid #000000 !important;
+    border-right: 2px solid #000000 !important;
+    white-space: nowrap !important;
+  }
+  #skill-print-area .teacher-report-print .teacher-report-sign,
+  #skill-print-area .teacher-report-print .teacher-report-print-sign,
+  #skill-print-area .teacher-report-print .report-print-sign,
+  #skill-print-area .teacher-report-print .print-signature-block {
+    margin-top: 18px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    color: #000000 !important;
+  }
+  #skill-print-area .teacher-report-print .no-print {
+    display: none !important;
   }
 }
 
@@ -2252,6 +2366,528 @@ body.light-mode .boss-overkill-banner {
   font-size: 0.86rem !important;
 }
 
+/* =========================================================
+   TEACHER DASHBOARD 5-TAB REDESIGN & TOTAL SCORE REPORT
+   ========================================================= */
+
+/* 1. Top KPI Summary Strip */
+.teacher-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.teacher-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 11px 14px;
+  background: linear-gradient(145deg, rgba(22, 32, 56, 0.94), rgba(11, 18, 36, 0.96));
+  border: 2px solid #334155;
+  border-left: 4px solid var(--kpi-color, var(--cyan));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 12px rgba(0, 0, 0, 0.24);
+  color: var(--text-main);
+  text-align: left;
+  font-family: var(--font-ui);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.teacher-kpi-card.is-clickable {
+  cursor: pointer;
+}
+
+.teacher-kpi-card.is-clickable:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(145deg, rgba(30, 41, 72, 0.98), rgba(15, 23, 42, 0.98));
+  border-color: var(--kpi-color, var(--cyan));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34), 0 0 12px rgba(56, 189, 248, 0.16);
+}
+
+.teacher-kpi-card.is-clickable:active {
+  transform: translateY(0);
+}
+
+.teacher-kpi-card.is-clickable:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.teacher-kpi-card .kpi-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.teacher-kpi-card .kpi-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-family: var(--font-pixel), var(--font-mono);
+  color: var(--kpi-color, var(--text-main));
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+
+.teacher-kpi-card .kpi-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+/* 2. Sticky Horizontal 5-Tab Bar */
+.teacher-tab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(6px);
+  border: 2px solid #334155;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.teacher-tab-btn {
+  padding: 8px 14px;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 2px solid #334155;
+  background: #0f172a;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.teacher-tab-btn:hover {
+  background: #162038;
+  border-color: #64748b;
+  color: var(--text-main);
+}
+
+.teacher-tab-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.teacher-tab-btn.active {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.22), rgba(14, 116, 144, 0.28));
+  border-color: var(--cyan);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28), inset 0 -2px 0 var(--amber);
+}
+
+.teacher-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  line-height: 1;
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  color: #ffffff;
+  border: 1px solid #fde047;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
+}
+
+.teacher-tab-badge.is-zero {
+  background: #334155;
+  color: var(--text-muted);
+  border-color: #475569;
+  box-shadow: none;
+}
+
+.teacher-tab-badge:empty {
+  display: none;
+}
+
+/* 3. Tab Panel & Filter/Action Toolbar */
+.teacher-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.teacher-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid #334155;
+}
+
+.teacher-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.teacher-toolbar .px-input,
+.teacher-toolbar .px-select {
+  width: auto;
+  min-width: 140px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.teacher-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  background: rgba(22, 32, 56, 0.72);
+  border: 1px solid #334155;
+  border-left: 3px solid var(--cyan);
+  font-size: 0.82rem;
+  color: var(--text-main);
+}
+
+/* 4. Scrollable Data Table Wrapper & Sticky Header */
+.teacher-table-scroll {
+  max-height: 54vh;
+  overflow: auto;
+  border: 1px solid #334155;
+  background: rgba(7, 11, 25, 0.55);
+}
+
+#modal-teacher .teacher-table-scroll#teacher-skills-table-wrap,
+#modal-teacher .teacher-table-scroll#teacher-students-table-wrap {
+  max-height: 54vh !important;
+}
+
+#modal-teacher.teacher-modal-expanded .teacher-table-scroll,
+#modal-teacher.is-fullscreen .teacher-table-scroll,
+#modal-teacher.teacher-modal-expanded .teacher-table-scroll#teacher-skills-table-wrap,
+#modal-teacher.teacher-modal-expanded .teacher-table-scroll#teacher-students-table-wrap,
+#modal-teacher.is-fullscreen .teacher-table-scroll#teacher-skills-table-wrap,
+#modal-teacher.is-fullscreen .teacher-table-scroll#teacher-students-table-wrap {
+  max-height: 66vh !important;
+}
+
+.teacher-table-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.teacher-table-scroll table th,
+.teacher-table-scroll table td {
+  border: none;
+  border-right: 1px solid #334155;
+  border-bottom: 1px solid #334155;
+}
+
+.teacher-table-scroll table th:last-child,
+.teacher-table-scroll table td:last-child {
+  border-right: none;
+}
+
+.teacher-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1e293b;
+  color: var(--cyan);
+  border-bottom: 2px solid #475569;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.teacher-table-scroll tbody tr:nth-child(even) {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.teacher-table-scroll tbody tr:hover {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+/* 5. Compact 10-Unit Total Score Report Table */
+#modal-teacher .pixel-table.teacher-report-table,
+.teacher-report-table {
+  font-size: 0.78rem !important;
+  white-space: nowrap;
+}
+
+.teacher-report-table th,
+.teacher-report-table td {
+  padding: 6px 7px;
+  vertical-align: middle;
+}
+
+.teacher-report-table thead th {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.score-cell-ok,
+.pixel-table td.score-cell-ok,
+.teacher-report-table td.score-cell-ok {
+  color: #34d399;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.score-cell-pending,
+.pixel-table td.score-cell-pending,
+.teacher-report-table td.score-cell-pending {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.score-cell-pending:hover,
+.pixel-table td.score-cell-pending:hover,
+.teacher-report-table td.score-cell-pending:hover {
+  background: rgba(245, 158, 11, 0.28);
+  color: #fef08a;
+}
+
+button.score-cell-pending {
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-ui);
+  font-size: inherit;
+  line-height: 1.2;
+}
+
+.score-cell-empty,
+.pixel-table td.score-cell-empty,
+.teacher-report-table td.score-cell-empty {
+  color: #64748b;
+  text-align: center;
+}
+
+.score-total-col,
+.pixel-table td.score-total-col,
+.teacher-report-table td.score-total-col {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  text-align: center;
+  border-left: 2px solid rgba(56, 189, 248, 0.45) !important;
+  border-right: 2px solid rgba(56, 189, 248, 0.45) !important;
+}
+
+.teacher-table-scroll thead th.score-total-col,
+.pixel-table thead th.score-total-col,
+.teacher-report-table thead th.score-total-col {
+  background: #0c4a6e;
+  color: #e0f2fe;
+}
+
+/* 6. Compact Student Row Action Button Group */
+.teacher-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-width: 220px;
+  max-width: 360px;
+}
+
+.teacher-action-group .px-btn {
+  padding: 4px 8px;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   LIGHT MODE OVERRIDES FOR TEACHER DASHBOARD REDESIGN
+   ========================================================= */
+body.light-mode #modal-teacher .modal-header {
+  border-bottom-color: #cbd5e1;
+}
+
+body.light-mode #modal-teacher .pixel-title {
+  text-shadow: none;
+}
+
+body.light-mode .teacher-kpi-card {
+  background: linear-gradient(145deg, #ffffff, #f8fafc);
+  border-color: #cbd5e1;
+  border-left: 4px solid var(--kpi-color, #0369a1);
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+body.light-mode .teacher-kpi-card.is-clickable:hover {
+  background: linear-gradient(145deg, #f0f9ff, #e0f2fe);
+  border-color: #0284c7;
+  border-left-color: var(--kpi-color, #0369a1);
+  box-shadow: 0 4px 12px rgba(3, 105, 161, 0.14);
+}
+
+body.light-mode .teacher-kpi-card .kpi-label {
+  color: #334155;
+}
+
+body.light-mode .teacher-kpi-card .kpi-value {
+  color: #0f172a;
+}
+
+body.light-mode .teacher-kpi-card .kpi-sub {
+  color: #475569;
+}
+
+body.light-mode .teacher-tab-bar {
+  background: rgba(248, 250, 252, 0.96);
+  border-color: #cbd5e1;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+}
+
+body.light-mode .teacher-tab-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+body.light-mode .teacher-tab-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+body.light-mode .teacher-tab-btn.active {
+  background: #0369a1;
+  border-color: #0369a1;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(3, 105, 161, 0.28), inset 0 -2px 0 #fbbf24;
+}
+
+body.light-mode .teacher-tab-badge {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #b45309;
+  box-shadow: none;
+}
+
+body.light-mode .teacher-tab-btn.active .teacher-tab-badge {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fef08a;
+}
+
+body.light-mode .teacher-tab-badge.is-zero {
+  background: #e2e8f0;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+body.light-mode .teacher-toolbar {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+body.light-mode .teacher-summary-bar {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  border-left-color: #0369a1;
+  color: #0f172a;
+}
+
+body.light-mode .teacher-table-scroll {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+body.light-mode .teacher-table-scroll table th,
+body.light-mode .teacher-table-scroll table td {
+  border-right-color: #cbd5e1;
+  border-bottom-color: #cbd5e1;
+}
+
+body.light-mode .teacher-table-scroll thead th {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-bottom-color: #94a3b8;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+
+body.light-mode .teacher-table-scroll tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+body.light-mode .teacher-table-scroll tbody tr:hover {
+  background: #e0f2fe;
+}
+
+body.light-mode .score-cell-ok,
+body.light-mode .pixel-table td.score-cell-ok,
+body.light-mode .teacher-report-table td.score-cell-ok {
+  color: #047857;
+}
+
+body.light-mode .score-cell-pending,
+body.light-mode .pixel-table td.score-cell-pending,
+body.light-mode .teacher-report-table td.score-cell-pending {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+body.light-mode .score-cell-pending:hover,
+body.light-mode .pixel-table td.score-cell-pending:hover,
+body.light-mode .teacher-report-table td.score-cell-pending:hover {
+  background: #fde68a;
+  color: #92400e;
+}
+
+body.light-mode button.score-cell-pending {
+  border-color: #d97706;
+}
+
+body.light-mode .score-cell-empty,
+body.light-mode .pixel-table td.score-cell-empty,
+body.light-mode .teacher-report-table td.score-cell-empty {
+  color: #64748b;
+}
+
+body.light-mode .score-total-col,
+body.light-mode .pixel-table td.score-total-col,
+body.light-mode .teacher-report-table td.score-total-col {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-left-color: #7dd3fc !important;
+  border-right-color: #7dd3fc !important;
+}
+
+body.light-mode .teacher-table-scroll thead th.score-total-col,
+body.light-mode .pixel-table thead th.score-total-col,
+body.light-mode .teacher-report-table thead th.score-total-col {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+
 @media (max-width: 768px) {
   #modal-teacher {
     padding: 6px;
@@ -2262,5 +2898,23 @@ body.light-mode .boss-overkill-banner {
     height: 96vh;
     max-height: 96vh;
     padding: 12px;
+  }
+  .teacher-kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .teacher-tab-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .teacher-toolbar {
+    padding: 8px;
+    gap: 8px;
+  }
+  .teacher-table-scroll {
+    max-height: 48vh;
+  }
+  .teacher-action-group {
+    min-width: 180px;
   }
 }

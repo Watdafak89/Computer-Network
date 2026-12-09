@@ -64,6 +64,10 @@
     courseDataReady: false,
     teacherStudentsList: [],
     teacherSkillSubmissions: [],
+    teacherActiveTab: 'report',
+    teacherReportRoom: 'ALL',
+    teacherReportSearch: '',
+    teacherReportSort: 'studentId',
     teacherSkillFilterUnit: 'all',
     teacherSkillFilterRoom: 'all',
     teacherSkillFilterStatus: 'all',
@@ -4559,6 +4563,530 @@
       document.getElementById('modal-boss-gallery').classList.remove('hidden');
     },
 
+    getTeacherUniqueRooms(includeSkillRooms = false) {
+      const rooms = new Set();
+      (this.teacherStudentsList || []).forEach((s) => {
+        if (!s || this.isTeacherRow(s)) return;
+        const rm = String(s.classRoom || '').trim();
+        if (rm) rooms.add(rm);
+      });
+      if (includeSkillRooms) {
+        (this.teacherSkillSubmissions || []).forEach((s) => {
+          if (!s) return;
+          const rm = String(s.classRoom || '').trim();
+          if (rm) rooms.add(rm);
+        });
+      }
+      return [...rooms].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+    },
+
+    syncTeacherRoomDropdowns() {
+      const studentRooms = this.getTeacherUniqueRooms(false);
+      const skillRooms = this.getTeacherUniqueRooms(true);
+
+      const repSel = document.getElementById('teacher-report-room');
+      if (repSel) {
+        if (this.teacherReportRoom !== 'ALL' && !studentRooms.includes(this.teacherReportRoom)) {
+          this.teacherReportRoom = 'ALL';
+        }
+        repSel.innerHTML = `<option value="ALL"${this.teacherReportRoom === 'ALL' ? ' selected' : ''}>ทุกห้องเรียน</option>`
+          + studentRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherReportRoom === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('');
+      }
+
+      const skillSel = document.getElementById('teacher-skill-room');
+      if (skillSel) {
+        if (this.teacherSkillFilterRoom !== 'all' && !skillRooms.includes(this.teacherSkillFilterRoom)) {
+          this.teacherSkillFilterRoom = 'all';
+        }
+        skillSel.innerHTML = `<option value="all"${this.teacherSkillFilterRoom === 'all' ? ' selected' : ''}>ทุกห้อง</option>`
+          + skillRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherSkillFilterRoom === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('');
+      }
+
+      const stuSel = document.getElementById('teacher-student-room');
+      if (stuSel) {
+        if (this.teacherStudentRoomFilter !== 'all' && !studentRooms.includes(this.teacherStudentRoomFilter)) {
+          this.teacherStudentRoomFilter = 'all';
+        }
+        stuSel.innerHTML = `<option value="all"${this.teacherStudentRoomFilter === 'all' ? ' selected' : ''}>ทุกห้อง</option>`
+          + studentRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherStudentRoomFilter === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('');
+      }
+    },
+
+    renderTeacherKpiStrip() {
+      const strip = document.getElementById('teacher-kpi-strip');
+      const students = (this.teacherStudentsList || []).filter((s) => s && !this.isTeacherRow(s));
+      const uniqueRooms = this.getTeacherUniqueRooms(false);
+      const allSubs = this.teacherSkillSubmissions || [];
+      const pendingCount = allSubs.filter((s) => s && s.status !== 'graded').length;
+      const gradedCount = allSubs.length - pendingCount;
+      const totalUnits = GameData.UNITS.length;
+      const lockedCount = (this.lockedUnits || []).filter((id) => Number(id) >= 1 && Number(id) <= totalUnits).length;
+      const openUnits = Math.max(0, totalUnits - lockedCount);
+      const grade4Count = students.filter((s) => this.studentHasBadge(s, 'grade4_sure')).length;
+
+      const badgeEl = document.getElementById('teacher-pending-badge');
+      if (badgeEl) {
+        badgeEl.textContent = String(pendingCount);
+        badgeEl.classList.toggle('hidden', pendingCount <= 0);
+      }
+
+      if (!strip) return;
+      strip.innerHTML = `
+        <div class="teacher-kpi-card is-clickable" style="--kpi-color: var(--cyan);" onclick="App.switchTeacherTab('students')" title="คลิกเพื่อไปยังหน้าจัดการนักเรียน">
+          <div class="kpi-label">👥 นักเรียนทั้งหมด</div>
+          <div class="kpi-value">${students.length}</div>
+          <div class="kpi-sub">${uniqueRooms.length > 0 ? `จาก ${uniqueRooms.length} ห้องเรียน` : 'ยังไม่มีข้อมูลห้องเรียน'}</div>
+        </div>
+        <div class="teacher-kpi-card is-clickable" style="--kpi-color: ${pendingCount > 0 ? 'var(--amber)' : 'var(--emerald)'};" onclick="App.switchTeacherTab('skills')" title="คลิกเพื่อไปตรวจใบงานแบบฝึกทักษะ">
+          <div class="kpi-label">📝 ใบงานรอตรวจ</div>
+          <div class="kpi-value"${pendingCount > 0 ? ' style="color:var(--amber);"' : ''}>${pendingCount}</div>
+          <div class="kpi-sub">ตรวจแล้ว ${gradedCount} / ทั้งหมด ${allSubs.length} ใบงาน</div>
+        </div>
+        <div class="teacher-kpi-card is-clickable" style="--kpi-color: ${lockedCount > 0 ? 'var(--amber)' : 'var(--emerald)'};" onclick="App.switchTeacherTab('locks')" title="คลิกเพื่อเปิด-ปิดบทเรียน">
+          <div class="kpi-label">🔓 บทเรียนที่เปิด</div>
+          <div class="kpi-value">${openUnits} / ${totalUnits} หน่วย</div>
+          <div class="kpi-sub">${lockedCount > 0 ? `ล็อกอยู่ ${lockedCount} หน่วย` : 'เปิดให้เรียนครบทุกหน่วย'}</div>
+        </div>
+        <div class="teacher-kpi-card is-clickable" style="--kpi-color: var(--violet);" onclick="App.switchTeacherTab('report')" title="คลิกเพื่อดูรายงานคะแนนรวม">
+          <div class="kpi-label">🎓 ได้เหรียญเกรด 4</div>
+          <div class="kpi-value">${grade4Count}</div>
+          <div class="kpi-sub">${students.length > 0 ? `คิดเป็น ${Math.round((grade4Count / students.length) * 100)}% ของนักเรียน` : 'ยังไม่มีข้อมูลนักเรียน'}</div>
+        </div>
+      `;
+    },
+
+    refreshTeacherDerivedViews() {
+      this.syncTeacherRoomDropdowns();
+      this.renderTeacherKpiStrip();
+      this.renderTeacherReportTable();
+    },
+
+    switchTeacherTab(tab) {
+      const validTabs = ['report', 'skills', 'students', 'locks', 'settings'];
+      const targetTab = validTabs.includes(tab) ? tab : 'report';
+      this.teacherActiveTab = targetTab;
+      if (global.soundFX) soundFX.playSelect();
+
+      document.querySelectorAll('#modal-teacher .teacher-tab-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === targetTab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      validTabs.forEach((t) => {
+        const pane = document.getElementById(`teacher-pane-${t}`);
+        if (pane) pane.classList.toggle('hidden', t !== targetTab);
+      });
+    },
+
+    buildTeacherReportRows() {
+      const students = (this.teacherStudentsList || []).filter((s) => s && !this.isTeacherRow(s));
+      const subsByUid = {};
+      const subsBySid = {};
+      const preferSub = (existing, incoming) => {
+        if (!existing) return incoming;
+        if (existing.status !== 'graded' && incoming.status === 'graded') return incoming;
+        if (existing.status === 'graded' && incoming.status !== 'graded') return existing;
+        return String(incoming.submittedAt || '') > String(existing.submittedAt || '') ? incoming : existing;
+      };
+
+      (this.teacherSkillSubmissions || []).forEach((sub) => {
+        if (!sub) return;
+        const unitNum = Number(sub.unitId);
+        if (!Number.isFinite(unitNum) || unitNum < 1 || unitNum > 10) return;
+        if (sub.uid) {
+          if (!subsByUid[sub.uid]) subsByUid[sub.uid] = {};
+          subsByUid[sub.uid][unitNum] = preferSub(subsByUid[sub.uid][unitNum], sub);
+        }
+        const sidKey = String(sub.studentId || '').trim().toLowerCase();
+        if (sidKey) {
+          if (!subsBySid[sidKey]) subsBySid[sidKey] = {};
+          subsBySid[sidKey][unitNum] = preferSub(subsBySid[sidKey][unitNum], sub);
+        }
+      });
+
+      const rows = students.map((s) => {
+        const sidKey = String(s.studentId || '').trim().toLowerCase();
+        const uidMap = (s.uid && subsByUid[s.uid]) ? subsByUid[s.uid] : {};
+        const sidMap = (sidKey && subsBySid[sidKey]) ? subsBySid[sidKey] : {};
+
+        const unitScores = {};
+        const unitSubIds = {};
+        let skillTotal = 0;
+        let skillGradedCount = 0;
+        let skillSubmittedCount = 0;
+
+        for (let u = 1; u <= 10; u++) {
+          const sub = uidMap[u] || sidMap[u] || null;
+          if (!sub) {
+            unitScores[u] = null;
+            unitSubIds[u] = null;
+          } else {
+            skillSubmittedCount++;
+            unitSubIds[u] = sub.id || null;
+            if (sub.status === 'graded' && typeof sub.teacherScore === 'number' && sub.teacherScore >= 0) {
+              const sc = Math.max(0, Math.min(10, Math.round(sub.teacherScore)));
+              unitScores[u] = sc;
+              skillTotal += sc;
+              skillGradedCount++;
+            } else {
+              unitScores[u] = 'pending';
+            }
+          }
+        }
+
+        const up = (s.state && s.state.unitProgress && typeof s.state.unitProgress === 'object')
+          ? s.state.unitProgress
+          : null;
+        let labCleared = 0;
+        let bossClearedFromState = 0;
+        let bossScoreSum = 0;
+        let bossScoreCount = 0;
+
+        if (up) {
+          for (let u = 1; u <= 10; u++) {
+            const p = up[u] || up[String(u)];
+            if (!p) continue;
+            if (p.labCleared === true) labCleared++;
+            if (p.bossCleared === true) bossClearedFromState++;
+            const bestScore = Number(p.bestScore || 0);
+            if (p.bossCleared === true || bestScore > 0) {
+              bossScoreSum += Math.max(0, Math.min(100, bestScore));
+              bossScoreCount++;
+            }
+          }
+        }
+
+        const bossCleared = up ? bossClearedFromState : (Number(s.unitsCleared) || 0);
+        const bossAvgPct = bossScoreCount > 0 ? Math.round(bossScoreSum / bossScoreCount) : 0;
+        const coins = (s.state && typeof s.state.coins === 'number') ? s.state.coins : 0;
+        const badgeCount = (s.state && Array.isArray(s.state.badges))
+          ? s.state.badges.length
+          : (Number(s.badgeCount) || 0);
+        const hasGrade4 = this.studentHasBadge(s, 'grade4_sure');
+
+        return {
+          uid: s.uid || '',
+          studentId: String(s.studentId || '-'),
+          name: String(s.name || '-'),
+          classRoom: String(s.classRoom || '-'),
+          unitScores,
+          unitSubIds,
+          skillTotal,
+          skillGradedCount,
+          skillSubmittedCount,
+          labCleared,
+          bossCleared,
+          bossAvgPct,
+          level: Number(s.level) || 1,
+          xp: Number(s.xp) || 0,
+          coins,
+          badgeCount,
+          hasGrade4
+        };
+      });
+
+      const roomFilter = this.teacherReportRoom || 'ALL';
+      const searchQ = (this.teacherReportSearch || '').trim().toLowerCase();
+      const filtered = rows.filter((r) => {
+        if (roomFilter !== 'ALL' && String(r.classRoom || '') !== String(roomFilter)) return false;
+        if (searchQ) {
+          return r.studentId.toLowerCase().includes(searchQ)
+            || r.name.toLowerCase().includes(searchQ)
+            || r.classRoom.toLowerCase().includes(searchQ);
+        }
+        return true;
+      });
+
+      const sortMode = this.teacherReportSort || 'studentId';
+      filtered.sort((a, b) => {
+        if (sortMode === 'totalDesc') {
+          if (b.skillTotal !== a.skillTotal) return b.skillTotal - a.skillTotal;
+          if (b.xp !== a.xp) return b.xp - a.xp;
+          return a.studentId.localeCompare(b.studentId, 'th', { numeric: true });
+        }
+        if (sortMode === 'xpDesc') {
+          if (b.xp !== a.xp) return b.xp - a.xp;
+          if (b.skillTotal !== a.skillTotal) return b.skillTotal - a.skillTotal;
+          return a.studentId.localeCompare(b.studentId, 'th', { numeric: true });
+        }
+        if (sortMode === 'room') {
+          const rc = a.classRoom.localeCompare(b.classRoom, 'th', { numeric: true });
+          if (rc !== 0) return rc;
+          return a.studentId.localeCompare(b.studentId, 'th', { numeric: true });
+        }
+        return a.studentId.localeCompare(b.studentId, 'th', { numeric: true });
+      });
+
+      return filtered;
+    },
+
+    filterTeacherReport() {
+      this.teacherReportRoom = document.getElementById('teacher-report-room')?.value || 'ALL';
+      this.teacherReportSearch = document.getElementById('teacher-report-search')?.value || '';
+      this.teacherReportSort = document.getElementById('teacher-report-sort')?.value || 'studentId';
+      this.renderTeacherReportTable();
+    },
+
+    renderTeacherReportTable() {
+      const summaryEl = document.getElementById('teacher-report-summary');
+      const wrap = document.getElementById('teacher-report-table-wrap');
+      if (!wrap) return;
+
+      const rows = this.buildTeacherReportRows();
+      const count = rows.length;
+      const avgSkill = count > 0 ? (rows.reduce((sum, r) => sum + r.skillTotal, 0) / count).toFixed(1) : '0.0';
+      const avgLab = count > 0 ? (rows.reduce((sum, r) => sum + r.labCleared, 0) / count).toFixed(1) : '0.0';
+      const avgBoss = count > 0 ? (rows.reduce((sum, r) => sum + r.bossCleared, 0) / count).toFixed(1) : '0.0';
+      const g4Count = rows.filter((r) => r.hasGrade4).length;
+      const roomLabel = this.teacherReportRoom && this.teacherReportRoom !== 'ALL' ? this.teacherReportRoom : 'ทุกห้องเรียน';
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <span>👥 นักเรียน <b>${count}</b> คน${roomLabel !== 'ทุกห้องเรียน' ? ` (${this.escHtml(roomLabel)})` : ''}</span>
+          <span>📝 คะแนนแบบฝึกทักษะเฉลี่ย <b style="color:var(--emerald);">${avgSkill}/100</b></span>
+          <span>🔬 Lab เฉลี่ย <b style="color:var(--cyan);">${avgLab}/10</b></span>
+          <span>⚔️ Boss เฉลี่ย <b style="color:var(--amber);">${avgBoss}/10</b></span>
+          <span>🎓 เหรียญเกรด 4: <b style="color:var(--violet);">${g4Count}</b> คน</span>
+        `;
+      }
+
+      if (count === 0) {
+        wrap.innerHTML = `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:0.86rem;">ไม่พบข้อมูลนักเรียนตามเงื่อนไขที่เลือก</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="pixel-table teacher-report-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>รหัส</th>
+              <th>ชื่อ-นามสกุล</th>
+              <th>ห้อง</th>
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((u) => `<th>บ.${u}</th>`).join('')}
+              <th class="score-total-col">รวมใบงาน (/100)</th>
+              <th>Lab</th>
+              <th>Boss</th>
+              <th>LV / XP</th>
+              <th>🎓</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td><code>${this.escHtml(r.studentId)}</code></td>
+                <td style="text-align:left; font-weight:600;">${this.escHtml(r.name)}</td>
+                <td>${this.escHtml(r.classRoom)}</td>
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((u) => {
+                  const val = r.unitScores[u];
+                  const subId = r.unitSubIds[u];
+                  const safeSubId = subId ? this.escHtml(String(subId).replace(/\\/g, '')) : '';
+                  if (typeof val === 'number') {
+                    return `<td class="score-cell-ok"${safeSubId ? ` style="cursor:pointer;" title="บทที่ ${u}: ${val}/10 — คลิกเพื่อดู/แก้ไขคะแนน" onclick="App.jumpToGradeSubmission('${safeSubId}')"` : ''}>${val}</td>`;
+                  }
+                  if (val === 'pending') {
+                    return `<td class="score-cell-pending" style="cursor:pointer;" title="บทที่ ${u}: ส่งแล้ว รอครูตรวจ — คลิกเพื่อเปิดหน้าตรวจทันที" onclick="App.jumpToGradeSubmission('${safeSubId}')">⏳</td>`;
+                  }
+                  return `<td class="score-cell-empty">-</td>`;
+                }).join('')}
+                <td class="score-total-col" title="ตรวจแล้ว ${r.skillGradedCount}/${r.skillSubmittedCount} ใบงานที่ส่ง"><b>${r.skillTotal}</b><span style="opacity:0.75; font-size:0.72rem;">/100</span></td>
+                <td>${r.labCleared}/10</td>
+                <td title="คะแนนบอสเฉลี่ย ${r.bossAvgPct}%">${r.bossCleared}/10</td>
+                <td><b>LV.${r.level}</b> <span style="color:var(--text-muted);">(${r.xp})</span></td>
+                <td>${r.hasGrade4 ? '<span title="ได้รับเหรียญตรา เกรด4 แน่นอน">🎓</span>' : '<span class="score-cell-empty">-</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    },
+
+    jumpToGradeSubmission(docId) {
+      if (!docId) return;
+      this.switchTeacherTab('skills');
+      this.openTeacherSkillGrader(docId);
+      const box = document.getElementById('teacher-skill-grader');
+      if (box && typeof box.scrollIntoView === 'function') {
+        setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+      }
+    },
+
+    async reloadTeacherReportUI() {
+      soundFX.playSelect();
+      if (!global.FirebaseService) return;
+      try {
+        const [studentsRes, skillsRes] = await Promise.all([
+          FirebaseService.fetchAllStudentsForTeacher(),
+          FirebaseService.fetchAllSkillSubmissionsForTeacher()
+        ]);
+        this.teacherStudentsList = Array.isArray(studentsRes) ? studentsRes : [];
+        this.teacherSkillSubmissions = Array.isArray(skillsRes) ? skillsRes : [];
+        this.refreshTeacherDerivedViews();
+        this.renderTeacherSkillsTable();
+        this.renderTeacherStudentsTable();
+        this.toast('🔄 รีเฟรชข้อมูลรายงานคะแนนรวมและใบงานล่าสุดแล้ว');
+      } catch (e) {
+        soundFX.playPlayerHurt();
+        this.toast('⚠️ ไม่สามารถโหลดข้อมูลล่าสุดได้ กรุณาลองอีกครั้ง');
+      }
+    },
+
+    exportTotalScoreReportCSV() {
+      const rows = this.buildTeacherReportRows();
+      const roomLabel = this.teacherReportRoom && this.teacherReportRoom !== 'ALL'
+        ? this.teacherReportRoom
+        : 'ทุกห้อง';
+      if (rows.length === 0) {
+        this.toast(`ℹ️ ไม่มีข้อมูลนักเรียนสำหรับส่งออก (${roomLabel})`);
+        return;
+      }
+      const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header = [
+        'ลำดับ', 'รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'ห้อง',
+        'บทที่ 1', 'บทที่ 2', 'บทที่ 3', 'บทที่ 4', 'บทที่ 5',
+        'บทที่ 6', 'บทที่ 7', 'บทที่ 8', 'บทที่ 9', 'บทที่ 10',
+        'รวมแบบฝึกทักษะ (/100)', 'ส่งใบงานแล้ว (/10)', 'ตรวจแล้ว (/10)',
+        'ผ่าน Lab (/10)', 'ปราบบอส (/10)', 'คะแนนบอสเฉลี่ย (%)',
+        'LV', 'XP', 'เหรียญ BitCoins', 'เหรียญตรา', 'เหรียญเกรด 4'
+      ];
+      const csvRows = rows.map((r, idx) => [
+        idx + 1,
+        csvCell(r.studentId),
+        csvCell(r.name),
+        csvCell(r.classRoom),
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((u) => {
+          const val = r.unitScores[u];
+          if (typeof val === 'number') return val;
+          if (val === 'pending') return csvCell('รอตรวจ');
+          return '-';
+        }),
+        r.skillTotal,
+        r.skillSubmittedCount,
+        r.skillGradedCount,
+        r.labCleared,
+        r.bossCleared,
+        `${r.bossAvgPct}%`,
+        r.level,
+        r.xp,
+        r.coins,
+        csvCell(`${r.badgeCount}/${GameData.BADGES.length}`),
+        csvCell(r.hasGrade4 ? 'ได้เหรียญเกรด 4' : '-')
+      ].join(','));
+
+      const csv = '\uFEFF' + [header.map(csvCell).join(','), ...csvRows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeRoom = roomLabel.replace(/[\\/:*?"<>|\s]+/g, '-');
+      a.download = `NetQuest_TotalReport_${safeRoom}_${todayKey()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      soundFX.playPowerUp();
+      this.toast(`📥 ส่งออกรายงานคะแนนรวม (${roomLabel}: ${rows.length} คน) เรียบร้อย!`);
+    },
+
+    printTotalScoreReport() {
+      const rows = this.buildTeacherReportRows();
+      const roomLabel = this.teacherReportRoom && this.teacherReportRoom !== 'ALL'
+        ? this.teacherReportRoom
+        : 'ทุกห้องเรียน';
+      if (rows.length === 0) {
+        this.toast(`ℹ️ ไม่มีข้อมูลนักเรียนสำหรับพิมพ์ (${roomLabel})`);
+        return;
+      }
+      const printEl = document.getElementById('skill-print-area');
+      if (!printEl) return;
+
+      const count = rows.length;
+      const avgSkill = (rows.reduce((sum, r) => sum + r.skillTotal, 0) / count).toFixed(1);
+      const avgLab = (rows.reduce((sum, r) => sum + r.labCleared, 0) / count).toFixed(1);
+      const avgBoss = (rows.reduce((sum, r) => sum + r.bossCleared, 0) / count).toFixed(1);
+      const g4Count = rows.filter((r) => r.hasGrade4).length;
+
+      printEl.innerHTML = `
+        <div class="teacher-report-print">
+          <div class="teacher-report-print-header">
+            <h2 style="margin:0 0 4px; font-size:1.12rem;">รายงานสรุปคะแนนรวม รายวิชาระบบเครือข่ายคอมพิวเตอร์ — วิทยาลัยเทคนิคจันทบุรี</h2>
+            <div style="font-size:0.84rem;">
+              ห้องเรียน: <b>${this.escHtml(roomLabel)}</b> &nbsp;|&nbsp;
+              วันที่พิมพ์: <b>${todayKey()}</b> &nbsp;|&nbsp;
+              จำนวนนักเรียน: <b>${count} คน</b>
+            </div>
+          </div>
+
+          <div class="teacher-report-print-summary">
+            คะแนนแบบฝึกทักษะเฉลี่ย: <b>${avgSkill}/100</b> &nbsp;|&nbsp;
+            ผ่าน Lab เฉลี่ย: <b>${avgLab}/10</b> &nbsp;|&nbsp;
+            ปราบบอสเฉลี่ย: <b>${avgBoss}/10</b> &nbsp;|&nbsp;
+            ได้รับเหรียญเกรด 4: <b>${g4Count} คน</b>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>รหัส</th>
+                <th style="text-align:left;">ชื่อ-นามสกุล</th>
+                <th>ห้อง</th>
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((u) => `<th>บ.${u}</th>`).join('')}
+                <th class="score-total-col">รวม (/100)</th>
+                <th>Lab</th>
+                <th>Boss</th>
+                <th>LV / XP</th>
+                <th>เกรด4</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, idx) => `
+                <tr>
+                  <td style="text-align:center;">${idx + 1}</td>
+                  <td style="text-align:center; font-family:monospace;">${this.escHtml(r.studentId)}</td>
+                  <td style="text-align:left;">${this.escHtml(r.name)}</td>
+                  <td style="text-align:center;">${this.escHtml(r.classRoom)}</td>
+                  ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((u) => {
+                    const val = r.unitScores[u];
+                    if (typeof val === 'number') return `<td class="score-cell-ok">${val}</td>`;
+                    if (val === 'pending') return `<td class="score-cell-pending">รอ</td>`;
+                    return `<td class="score-cell-empty">-</td>`;
+                  }).join('')}
+                  <td class="score-total-col">${r.skillTotal}</td>
+                  <td style="text-align:center;">${r.labCleared}/10</td>
+                  <td style="text-align:center;">${r.bossCleared}/10</td>
+                  <td style="text-align:center;">LV.${r.level} (${r.xp})</td>
+                  <td style="text-align:center;">${r.hasGrade4 ? '✓' : '-'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          <div class="teacher-report-print-sign" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; font-size:0.82rem;">
+            <div>
+              หมายเหตุ: บ.1–บ.10 คือคะแนนแบบฝึกทักษะ (เต็มหน่วยละ 10 คะแนน) | "รอ" = ส่งใบงานแล้วรอครูตรวจ | "-" = ยังไม่ส่ง
+            </div>
+            <div style="text-align:center; min-width:240px;">
+              <div>ลงชื่อ .................................................... ครูผู้สอน</div>
+              <div style="margin-top:4px;">( นายวัชรพงษ์  สุขแช่ม )</div>
+              <div style="font-size:0.75rem; margin-top:2px;">แผนกวิชาเทคโนโลยีสารสนเทศ วิทยาลัยเทคนิคจันทบุรี</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.classList.add('printing-skill', 'printing-report');
+      const cleanupPrint = () => {
+        document.body.classList.remove('printing-skill', 'printing-report');
+        printEl.innerHTML = '';
+        window.removeEventListener('afterprint', cleanupPrint);
+      };
+      window.addEventListener('afterprint', cleanupPrint, { once: true });
+      setTimeout(() => {
+        window.print();
+        setTimeout(cleanupPrint, 2500);
+      }, 80);
+    },
+
     async openTeacherModal() {
       soundFX.playSelect();
       const isCloud = global.FirebaseService && FirebaseService.isCloud();
@@ -4575,8 +5103,12 @@
       }
       if (global.FirebaseService && canManageQuestions) {
         try {
-          this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
-          this.teacherSkillSubmissions = await FirebaseService.fetchAllSkillSubmissionsForTeacher();
+          const [studentsRes, skillsRes] = await Promise.all([
+            FirebaseService.fetchAllStudentsForTeacher(),
+            FirebaseService.fetchAllSkillSubmissionsForTeacher()
+          ]);
+          this.teacherStudentsList = Array.isArray(studentsRes) ? studentsRes : [];
+          this.teacherSkillSubmissions = Array.isArray(skillsRes) ? skillsRes : [];
         } catch (e) {
           this.teacherStudentsList = [];
           this.teacherSkillSubmissions = [];
@@ -4585,6 +5117,7 @@
         this.teacherStudentsList = [];
         this.teacherSkillSubmissions = [];
       }
+
       const customList = isCloud
         ? (this.cloudQuestions || [])
         : (() => {
@@ -4595,11 +5128,182 @@
         ? FirebaseService.getActiveConfigInfo()
         : { mode: 'local', projectId: '', source: 'none' };
 
+      const validTabs = ['report', 'skills', 'students', 'locks', 'settings'];
+      if (!canManageQuestions) {
+        this.teacherActiveTab = 'settings';
+      } else if (!validTabs.includes(this.teacherActiveTab)) {
+        this.teacherActiveTab = 'report';
+      }
+      const activeTab = this.teacherActiveTab;
+
+      const studentRooms = this.getTeacherUniqueRooms(false);
+      const skillRooms = this.getTeacherUniqueRooms(true);
+      if (this.teacherReportRoom !== 'ALL' && !studentRooms.includes(this.teacherReportRoom)) {
+        this.teacherReportRoom = 'ALL';
+      }
+      if (this.teacherSkillFilterRoom !== 'all' && !skillRooms.includes(this.teacherSkillFilterRoom)) {
+        this.teacherSkillFilterRoom = 'all';
+      }
+      if (this.teacherStudentRoomFilter !== 'all' && !studentRooms.includes(this.teacherStudentRoomFilter)) {
+        this.teacherStudentRoomFilter = 'all';
+      }
+
+      const pendingCount = (this.teacherSkillSubmissions || []).filter((s) => s && s.status !== 'graded').length;
+
       document.getElementById('teacher-body').innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:16px;">
+        <div id="teacher-kpi-strip" class="teacher-kpi-strip"></div>
+
+        <div class="teacher-tab-bar" role="tablist">
+          <button type="button" class="teacher-tab-btn${activeTab === 'report' ? ' active' : ''}" data-tab="report" role="tab" aria-selected="${activeTab === 'report'}" onclick="App.switchTeacherTab('report')">
+            📊 รายงานคะแนนรวม
+          </button>
+          <button type="button" class="teacher-tab-btn${activeTab === 'skills' ? ' active' : ''}" data-tab="skills" role="tab" aria-selected="${activeTab === 'skills'}" onclick="App.switchTeacherTab('skills')">
+            📝 ตรวจแบบฝึกทักษะ
+            <span id="teacher-pending-badge" class="teacher-tab-badge${pendingCount > 0 ? '' : ' hidden'}">${pendingCount}</span>
+          </button>
+          <button type="button" class="teacher-tab-btn${activeTab === 'students' ? ' active' : ''}" data-tab="students" role="tab" aria-selected="${activeTab === 'students'}" onclick="App.switchTeacherTab('students')">
+            👥 จัดการนักเรียน
+          </button>
+          <button type="button" class="teacher-tab-btn${activeTab === 'locks' ? ' active' : ''}" data-tab="locks" role="tab" aria-selected="${activeTab === 'locks'}" onclick="App.switchTeacherTab('locks')">
+            🔒 เปิด-ปิดบทเรียน
+          </button>
+          <button type="button" class="teacher-tab-btn${activeTab === 'settings' ? ' active' : ''}" data-tab="settings" role="tab" aria-selected="${activeTab === 'settings'}" onclick="App.switchTeacherTab('settings')">
+            ⚙️ ข้อสอบ &amp; ตั้งค่า
+          </button>
+        </div>
+
+        <!-- TAB 1: TOTAL SCORE REPORT -->
+        <div id="teacher-pane-report" class="teacher-panel${activeTab === 'report' ? '' : ' hidden'}">
+          ${!canManageQuestions ? `
+            <div class="teacher-lock-box">
+              🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูรายงานคะแนนรวมนักศึกษาได้
+            </div>
+          ` : `
+            <div class="teacher-toolbar">
+              <div class="teacher-toolbar-group" style="flex:1 1 360px;">
+                <select id="teacher-report-room" class="px-select" onchange="App.filterTeacherReport()">
+                  <option value="ALL"${this.teacherReportRoom === 'ALL' ? ' selected' : ''}>ทุกห้องเรียน</option>
+                  ${studentRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherReportRoom === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
+                </select>
+                <input id="teacher-report-search" class="px-input" style="flex:1 1 180px;" value="${this.escHtml(this.teacherReportSearch || '')}" placeholder="🔍 ค้นหารหัส / ชื่อ / ห้อง..." oninput="App.filterTeacherReport()" />
+                <select id="teacher-report-sort" class="px-select" onchange="App.filterTeacherReport()">
+                  <option value="studentId"${this.teacherReportSort === 'studentId' ? ' selected' : ''}>เรียงตามรหัส</option>
+                  <option value="totalDesc"${this.teacherReportSort === 'totalDesc' ? ' selected' : ''}>คะแนนแบบฝึกทักษะสูง→ต่ำ</option>
+                  <option value="xpDesc"${this.teacherReportSort === 'xpDesc' ? ' selected' : ''}>XP สูง→ต่ำ</option>
+                  <option value="room"${this.teacherReportSort === 'room' ? ' selected' : ''}>เรียงตามห้อง</option>
+                </select>
+              </div>
+              <div class="teacher-toolbar-group">
+                <button type="button" class="px-btn px-btn-sm" onclick="App.reloadTeacherReportUI()">🔄 รีเฟรชข้อมูล</button>
+                <button type="button" class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportTotalScoreReportCSV()">📥 ส่งออก Excel (CSV)</button>
+                <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.printTotalScoreReport()">🖨️ พิมพ์ / PDF</button>
+              </div>
+            </div>
+            <div id="teacher-report-summary" class="teacher-summary-bar"></div>
+            <div id="teacher-report-table-wrap" class="teacher-table-scroll"></div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">
+              💡 คลิกที่ช่อง <b>⏳</b> หรือคะแนนแต่ละบทเพื่อเปิดหน้าตรวจใบงานนั้นทันที • คะแนนรวมคำนวณจากแบบฝึกทักษะที่ครูตรวจแล้ว (บทที่ 1–10 เต็ม 100 คะแนน)
+            </div>
+          `}
+        </div>
+
+        <!-- TAB 2: SKILL WORKSHEET GRADING -->
+        <div id="teacher-pane-skills" class="teacher-panel${activeTab === 'skills' ? '' : ' hidden'}">
+          ${!canManageQuestions ? `
+            <div class="teacher-lock-box">
+              🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะตรวจและให้คะแนนแบบฝึกทักษะนักศึกษาได้
+            </div>
+          ` : `
+            <div class="teacher-toolbar">
+              <div class="teacher-toolbar-group" style="flex:1 1 420px;">
+                <input id="teacher-skill-search" class="px-input" style="flex:1 1 170px;" value="${this.escHtml(this.teacherSkillSearch || '')}" placeholder="🔍 ค้นหา รหัส / ชื่อ / ห้อง..." oninput="App.filterTeacherSkills()" />
+                <select id="teacher-skill-room" class="px-select" style="min-width:115px;" onchange="App.filterTeacherSkills()">
+                  <option value="all"${this.teacherSkillFilterRoom === 'all' ? ' selected' : ''}>ทุกห้อง</option>
+                  ${skillRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherSkillFilterRoom === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
+                </select>
+                <select id="teacher-skill-unit" class="px-select" style="min-width:115px;" onchange="App.filterTeacherSkills()">
+                  <option value="all"${this.teacherSkillFilterUnit === 'all' ? ' selected' : ''}>ทุกบทเรียน</option>
+                  ${GameData.UNITS.map((u) => `<option value="${u.id}"${String(this.teacherSkillFilterUnit) === String(u.id) ? ' selected' : ''}>บทที่ ${u.id}</option>`).join('')}
+                </select>
+                <select id="teacher-skill-status" class="px-select" style="min-width:115px;" onchange="App.filterTeacherSkills()">
+                  <option value="all"${this.teacherSkillFilterStatus === 'all' ? ' selected' : ''}>ทุกสถานะ</option>
+                  <option value="submitted"${this.teacherSkillFilterStatus === 'submitted' ? ' selected' : ''}>รอครูตรวจ</option>
+                  <option value="graded"${this.teacherSkillFilterStatus === 'graded' ? ' selected' : ''}>ตรวจแล้ว</option>
+                </select>
+              </div>
+              <div class="teacher-toolbar-group">
+                <button type="button" class="px-btn px-btn-sm" onclick="App.reloadTeacherSkillsUI()">🔄 โหลดใบงาน</button>
+                <button type="button" class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportSkillScoresCSV()">📥 ส่งออกคะแนนแบบฝึก (.CSV)</button>
+              </div>
+            </div>
+            <div id="teacher-skills-table-wrap" class="teacher-table-scroll"></div>
+            <div id="teacher-skill-grader" class="hidden"></div>
+          `}
+        </div>
+
+        <!-- TAB 3: STUDENT MANAGEMENT -->
+        <div id="teacher-pane-students" class="teacher-panel${activeTab === 'students' ? '' : ' hidden'}">
+          ${!canManageQuestions ? `
+            <div class="teacher-lock-box">
+              🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูรายชื่อ มอบเหรียญตรา "เกรด4 แน่นอน" และล้างสถิตินักเรียนได้
+            </div>
+          ` : `
+            <div class="teacher-toolbar">
+              <div class="teacher-toolbar-group" style="flex:1 1 320px;">
+                <input id="teacher-student-search" class="px-input" style="flex:1 1 200px;" value="${this.escHtml(this.teacherStudentFilter || '')}" placeholder="🔍 ค้นหาด้วย รหัสนักศึกษา, ชื่อ หรือ ห้อง..." oninput="App.filterTeacherStudents(this.value)" />
+                <select id="teacher-student-room" class="px-select" onchange="App.filterTeacherStudentsRoom(this.value)">
+                  <option value="all"${this.teacherStudentRoomFilter === 'all' ? ' selected' : ''}>ทุกห้อง</option>
+                  ${studentRooms.map((rm) => `<option value="${this.escHtml(rm)}"${this.teacherStudentRoomFilter === rm ? ' selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="teacher-toolbar-group">
+                <span id="teacher-grade4-counter" class="grade4-pill">🎓 เกรด4 แน่นอน: 0 คน</span>
+                <button type="button" class="px-btn px-btn-sm" onclick="App.reloadTeacherStudentsUI()">🔄 โหลดรายชื่อใหม่</button>
+              </div>
+            </div>
+            <div class="teacher-toolbar" style="padding:8px 12px;">
+              <span style="font-size:0.8rem; color:var(--text-muted);">⚡ จัดการแบบกลุ่มตามห้อง/คำค้นหา (ข้ามบัญชีครูอัตโนมัติ):</span>
+              <div class="teacher-toolbar-group">
+                <button type="button" class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
+                <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetAllStudentsUI('coins')" title="รีเซ็ตเหรียญ BitCoins นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🪙 รีเซ็ตเหรียญทั้งหมด</button>
+                <button type="button" id="btn-reset-all-full" class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetAllStudentsUI('full')" title="ล้างสถิติทุกอย่างของนักศึกษาทั้งห้อง/ตามที่กรอง (XP, เลเวล, เหรียญ, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ — ไม่รวมบัญชีครู)">🧹 ล้างสถิติทุกอย่าง (ทุกห้อง)</button>
+              </div>
+            </div>
+            <div style="font-size:0.79rem; color:var(--text-muted);">
+              กด <b>🎓 +เกรด4</b> เพื่อมอบเหรียญตราพิเศษ • <b>🔑 รีเซ็ตรหัส</b> ตั้งรหัสผ่านใหม่โดยคงสถิติและใบงานเดิมไว้ครบ • <b>🧹 ล้างสถิติ</b> รีเซ็ตคะแนน • <b>🗑️ ลบลงทะเบียน</b> ลบข้อมูลเพื่อให้นักเรียนสมัครใหม่ด้วยรหัสเดิมได้ทันที
+            </div>
+            <div id="teacher-students-table-wrap" class="teacher-table-scroll"></div>
+          `}
+        </div>
+
+        <!-- TAB 4: UNIT LOCKS -->
+        <div id="teacher-pane-locks" class="teacher-panel${activeTab === 'locks' ? '' : ' hidden'}">
+          ${!canManageQuestions ? `
+            <div class="teacher-lock-box">
+              🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะล็อกหรือปลดล็อกหน่วยการเรียนรู้ได้
+            </div>
+          ` : `
+            <div class="teacher-toolbar">
+              <div>
+                <b style="color:var(--cyan);">🔒 ล็อก / ปลดล็อกหน่วยการเรียนรู้ (Unit 01 – Unit 10)</b>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+                  กดปุ่มเพื่อเปิด/ปิดการเข้าถึงแต่ละหน่วยสำหรับนักศึกษา (ครูผู้สอนยังคงเข้าดูหน่วยที่ล็อกไว้ได้ตามปกติ)
+                </div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="px-btn px-btn-emerald px-btn-sm" onclick="App.setAllUnitsLockUI(false)">🔓 ปลดล็อกทั้งหมด</button>
+                <button type="button" class="px-btn px-btn-crimson px-btn-sm" onclick="App.setAllUnitsLockUI(true)">🔒 ล็อกทั้งหมด</button>
+              </div>
+            </div>
+            <div id="teacher-unit-locks-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px;"></div>
+          `}
+        </div>
+
+        <!-- TAB 5: QUESTIONS & SETTINGS -->
+        <div id="teacher-pane-settings" class="teacher-panel${activeTab === 'settings' ? '' : ' hidden'}">
           <div class="pixel-box ${this.isTeacher ? 'pixel-box-gold' : ''}" style="padding:14px;">
             <h4 style="color:var(--amber); margin-bottom:6px;">🔐 สถานะสิทธิ์บัญชี (Role &amp; Custom Claim)</h4>
-            <div style="font-size:0.88rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="font-size:0.86rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div>
                 บัญชี: <b>${this.escHtml(this.state.profile.studentId || 'ยังไม่เข้าสู่ระบบ')}</b> |
                 สิทธิ์: <b style="color:${this.isTeacher ? 'var(--emerald)' : 'var(--cyan)'};">
@@ -4607,118 +5311,7 @@
                 </b>
                 ${this.currentUid ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">UID: <code>${this.escHtml(this.currentUid)}</code></div>` : ''}
               </div>
-              ${isCloud && this.currentUid ? `<button class="px-btn px-btn-sm" onclick="App.refreshTeacherClaimUI()">🔄 รีเฟรชสิทธิ์ครู</button>` : ''}
-            </div>
-          </div>
-
-          <div class="pixel-box pixel-box-cyan" style="padding:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="color:var(--emerald); margin:0;">📋 ตรวจแบบฝึกทักษะนักศึกษา (Cloud + Auto-Check + PDF/CSV)</h4>
-              ${canManageQuestions ? `
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button class="px-btn px-btn-sm" onclick="App.reloadTeacherSkillsUI()">🔄 โหลดใบงาน</button>
-                  <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportSkillScoresCSV()">📥 ส่งออกคะแนนแบบฝึก (.CSV)</button>
-                </div>
-              ` : ''}
-            </div>
-            ${!canManageQuestions ? `
-              <div class="teacher-lock-box">
-                🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะตรวจและให้คะแนนแบบฝึกทักษะนักศึกษาได้
-              </div>
-            ` : `
-              <div style="display:grid; grid-template-columns:1fr 125px 125px 125px; gap:8px; margin-bottom:10px;">
-                <input id="teacher-skill-search" class="px-input" value="${this.teacherSkillSearch || ''}" placeholder="🔍 ค้นหา รหัส / ชื่อ / ห้อง..." oninput="App.filterTeacherSkills()" />
-                <select id="teacher-skill-room" class="px-select" onchange="App.filterTeacherSkills()">
-                  <option value="all" ${this.teacherSkillFilterRoom === 'all' ? 'selected' : ''}>ทุกห้อง</option>
-                  ${[...new Set([
-                    ...(this.teacherSkillSubmissions || []).map((s) => s.classRoom),
-                    ...(this.teacherStudentsList || []).map((s) => s.classRoom)
-                  ].filter(Boolean))].sort().map((rm) => `<option value="${this.escHtml(rm)}" ${this.teacherSkillFilterRoom === rm ? 'selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
-                </select>
-                <select id="teacher-skill-unit" class="px-select" onchange="App.filterTeacherSkills()">
-                  <option value="all" ${this.teacherSkillFilterUnit === 'all' ? 'selected' : ''}>ทุกบทเรียน</option>
-                  ${GameData.UNITS.map((u) => `<option value="${u.id}" ${String(this.teacherSkillFilterUnit) === String(u.id) ? 'selected' : ''}>บทที่ ${u.id}</option>`).join('')}
-                </select>
-                <select id="teacher-skill-status" class="px-select" onchange="App.filterTeacherSkills()">
-                  <option value="all" ${this.teacherSkillFilterStatus === 'all' ? 'selected' : ''}>ทุกสถานะ</option>
-                  <option value="submitted" ${this.teacherSkillFilterStatus === 'submitted' ? 'selected' : ''}>รอครูตรวจ</option>
-                  <option value="graded" ${this.teacherSkillFilterStatus === 'graded' ? 'selected' : ''}>ตรวจแล้ว</option>
-                </select>
-              </div>
-              <div id="teacher-skills-table-wrap" style="max-height:220px; overflow:auto;"></div>
-              <div id="teacher-skill-grader" class="hidden" style="margin-top:12px;"></div>
-            `}
-          </div>
-
-          <div class="pixel-box pixel-box-cyan" style="padding:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="color:var(--cyan); margin:0;">🔒 ล็อก / ปลดล็อกหน่วยการเรียนรู้ (Unit 01 – Unit 10)</h4>
-              ${canManageQuestions ? `
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.setAllUnitsLockUI(false)">🔓 ปลดล็อกทั้งหมด</button>
-                  <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.setAllUnitsLockUI(true)">🔒 ล็อกทั้งหมด</button>
-                </div>
-              ` : ''}
-            </div>
-            ${!canManageQuestions ? `
-              <div class="teacher-lock-box">
-                🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะล็อกหรือปลดล็อกหน่วยการเรียนรู้ได้
-              </div>
-            ` : `
-              <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
-                กดปุ่มเพื่อเปิด/ปิดการเข้าถึงแต่ละหน่วยสำหรับนักศึกษา (ครูผู้สอนยังคงเข้าดูหน่วยที่ล็อกไว้ได้ตามปกติ)
-              </p>
-              <div id="teacher-unit-locks-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px;"></div>
-            `}
-          </div>
-
-          <div class="pixel-box pixel-box-gold" style="padding:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="color:var(--amber); margin:0;">👥 จัดการบัญชีนักเรียน, มอบเหรียญ "🎓 เกรด4 แน่นอน", รีเซ็ตรหัสผ่าน และล้างสถิติ</h4>
-              ${canManageQuestions ? `
-                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  <span id="teacher-grade4-counter" class="grade4-pill">🎓 เกรด4 แน่นอน: 0 คน</span>
-                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
-                  <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetAllStudentsUI('coins')" title="รีเซ็ตเหรียญ BitCoins นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🪙 รีเซ็ตเหรียญทั้งหมด</button>
-                  <button id="btn-reset-all-full" class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetAllStudentsUI('full')" title="ล้างสถิติทุกอย่างของนักศึกษาทั้งห้อง/ตามที่กรอง (XP, เลเวล, เหรียญ, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ — ไม่รวมบัญชีครู)">🧹 ล้างสถิติทุกอย่าง (ทุกห้อง)</button>
-                  <button class="px-btn px-btn-sm" onclick="App.reloadTeacherStudentsUI()">🔄 โหลดรายชื่อใหม่</button>
-                </div>
-              ` : ''}
-            </div>
-            ${!canManageQuestions ? `
-              <div class="teacher-lock-box">
-                🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูรายชื่อ มอบเหรียญตรา "เกรด4 แน่นอน" และล้างสถิตินักเรียนได้
-              </div>
-            ` : `
-              <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
-                กด <b>🎓 +เกรด4 แน่นอน</b> เพื่อมอบเหรียญตราพิเศษ • เลือกห้องเรียนด้านล่างแล้วกด <b>🧹 ล้างสถิติทุกอย่าง</b> เพื่อล้างสถิติทั้งห้อง หรือจัดการรายบุคคลในตาราง: กด <b>🔑 รีเซ็ตรหัส</b> เพื่อตั้งรหัสผ่านใหม่โดยคงข้อมูล EXP และใบงานเดิมไว้ครบ, กด <b>🧹 ล้างสถิติ</b> เพื่อล้างคะแนน หรือกด <b>🗑️ ลบลงทะเบียน</b> เพื่อลบข้อมูลและเปิดให้นักเรียนลงทะเบียนใหม่ด้วยรหัสเดิมได้ทันที (ข้ามบัญชีครูอัตโนมัติ)
-              </p>
-              <div style="display:grid; grid-template-columns:1fr 140px; gap:8px; margin-bottom:10px;">
-                <input id="teacher-student-search" class="px-input" value="${this.teacherStudentFilter || ''}" placeholder="🔍 ค้นหาด้วย รหัสนักศึกษา, ชื่อ หรือ ห้อง..." oninput="App.filterTeacherStudents(this.value)" />
-                <select id="teacher-student-room" class="px-select" onchange="App.filterTeacherStudentsRoom(this.value)">
-                  <option value="all" ${this.teacherStudentRoomFilter === 'all' ? 'selected' : ''}>ทุกห้อง</option>
-                  ${[...new Set((this.teacherStudentsList || []).map((s) => s.classRoom).filter(Boolean))].sort().map((rm) => `<option value="${this.escHtml(rm)}" ${this.teacherStudentRoomFilter === rm ? 'selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
-                </select>
-              </div>
-              <div id="teacher-students-table-wrap" style="max-height:280px; overflow:auto;"></div>
-            `}
-          </div>
-
-          <div class="pixel-box pixel-box-cyan" style="padding:14px;">
-            <h4 style="color:var(--cyan); margin-bottom:8px;">☁️ ตั้งค่าฐานข้อมูล Firebase (Auth + Cloud Firestore)</h4>
-            <div style="font-size:0.86rem; margin-bottom:8px;">
-              สถานะปัจจุบัน:
-              <b style="color:${fbInfo.mode === 'firebase' ? 'var(--emerald)' : 'var(--amber)'};">
-                ${fbInfo.mode === 'firebase' ? `☁️ เชื่อมต่อ Firebase Cloud แล้ว (Project: ${fbInfo.projectId})` : '💾 โหมดเครื่องท้องถิ่น (Local Mode - ยังไม่ได้วางค่า firebaseConfig)'}
-              </b>
-            </div>
-            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
-              วางโค้ด <code>firebaseConfig</code> ที่คัดลอกจาก Firebase Console → Project Settings → Web App ลงในช่องด้านล่าง (หรือวางในไฟล์ <code>js/firebase-config.js</code>)
-            </p>
-            <textarea id="tf-config-input" class="px-textarea" placeholder='วาง { apiKey: "...", authDomain: "...", projectId: "...", ... } ที่นี่...'></textarea>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-              <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.saveFirebaseConfigUI()">💾 บันทึกและเชื่อมต่อ Firebase</button>
-              <button class="px-btn px-btn-sm" onclick="App.resetFirebaseConfigUI()">🔄 รีเซ็ต Config ในเบราว์เซอร์</button>
+              ${isCloud && this.currentUid ? `<button type="button" class="px-btn px-btn-sm" onclick="App.refreshTeacherClaimUI()">🔄 รีเฟรชสิทธิ์ครู</button>` : ''}
             </div>
           </div>
 
@@ -4735,7 +5328,7 @@
             ` : `
               <div style="display:grid; gap:8px;">
                 <select id="tq-unit" class="px-select">
-                  ${GameData.UNITS.map((u) => `<option value="${u.id}">${u.code}: ${u.title}</option>`).join('')}
+                  ${GameData.UNITS.map((u) => `<option value="${u.id}">${this.escHtml(u.code)}: ${this.escHtml(u.title)}</option>`).join('')}
                 </select>
                 <input id="tq-q" class="px-input" placeholder="คำถาม..." />
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -4751,17 +5344,17 @@
                   <option value="3">เฉลย: ข้อ ง</option>
                 </select>
                 <input id="tq-exp" class="px-input" placeholder="คำอธิบายเฉลยสั้นๆ..." />
-                <button class="px-btn px-btn-emerald" onclick="App.saveTeacherQuestion()">💾 บันทึกข้อสอบลงหน่วยที่เลือก</button>
+                <button type="button" class="px-btn px-btn-emerald" onclick="App.saveTeacherQuestion()">💾 บันทึกข้อสอบลงหน่วยที่เลือก</button>
               </div>
             `}
             ${customList.length > 0 ? `
               <div style="margin-top:12px; border-top:2px dashed #334155; padding-top:10px;">
                 <div style="font-size:0.85rem; color:var(--cyan); font-weight:700; margin-bottom:6px;">📋 รายการข้อสอบพิเศษปัจจุบัน:</div>
-                <div style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto;">
+                <div style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">
                   ${customList.map((item, idx) => `
                     <div class="custom-q-row" style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0b1224; border:1px solid #334155; padding:6px 8px; font-size:0.82rem;">
-                      <span><b>[U${item.unitId}]</b> ${this.escHtml(item.q)}</span>
-                      ${canManageQuestions ? `<button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteTeacherQuestion('${this.escHtml(item.id || '')}', ${idx})">🗑️</button>` : ''}
+                      <span><b>[U${this.escHtml(item.unitId)}]</b> ${this.escHtml(item.q)}</span>
+                      ${canManageQuestions ? `<button type="button" class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteTeacherQuestion('${this.escHtml(String(item.id || '').replace(/\\/g, ''))}', ${idx})">🗑️</button>` : ''}
                     </div>
                   `).join('')}
                 </div>
@@ -4769,16 +5362,37 @@
             ` : ''}
           </div>
 
+          <div class="pixel-box pixel-box-cyan" style="padding:14px;">
+            <h4 style="color:var(--cyan); margin-bottom:8px;">☁️ ตั้งค่าฐานข้อมูล Firebase (Auth + Cloud Firestore)</h4>
+            <div style="font-size:0.86rem; margin-bottom:8px;">
+              สถานะปัจจุบัน:
+              <b style="color:${fbInfo.mode === 'firebase' ? 'var(--emerald)' : 'var(--amber)'};">
+                ${fbInfo.mode === 'firebase' ? `☁️ เชื่อมต่อ Firebase Cloud แล้ว (Project: ${this.escHtml(fbInfo.projectId)})` : '💾 โหมดเครื่องท้องถิ่น (Local Mode - ยังไม่ได้วางค่า firebaseConfig)'}
+              </b>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
+              วางโค้ด <code>firebaseConfig</code> ที่คัดลอกจาก Firebase Console → Project Settings → Web App ลงในช่องด้านล่าง (หรือวางในไฟล์ <code>js/firebase-config.js</code>)
+            </p>
+            <textarea id="tf-config-input" class="px-textarea" placeholder='วาง { apiKey: "...", authDomain: "...", projectId: "...", ... } ที่นี่...'></textarea>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.saveFirebaseConfigUI()">💾 บันทึกและเชื่อมต่อ Firebase</button>
+              <button type="button" class="px-btn px-btn-sm" onclick="App.resetFirebaseConfigUI()">🔄 รีเซ็ต Config ในเบราว์เซอร์</button>
+            </div>
+          </div>
+
           <div class="pixel-box" style="padding:14px;">
             <h4 style="color:var(--cyan); margin-bottom:8px;">⚙️ จัดการห้องเรียนและข้อมูลผู้เล่น</h4>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportCSV()">📥 ส่งออกคะแนนทั้งห้อง (.CSV)</button>
-              <button class="px-btn px-btn-amber px-btn-sm" onclick="App.switchNewStudent()">👤 ออกจากระบบ / สลับนักศึกษาคนถัดไป</button>
+              <button type="button" class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportCSV()">📥 ส่งออกคะแนนอันดับเดิม (.CSV)</button>
+              <button type="button" class="px-btn px-btn-amber px-btn-sm" onclick="App.switchNewStudent()">👤 ออกจากระบบ / สลับนักศึกษาคนถัดไป</button>
             </div>
           </div>
         </div>
       `;
+
+      this.renderTeacherKpiStrip();
       if (canManageQuestions) {
+        this.renderTeacherReportTable();
         this.renderTeacherSkillsTable();
         this.renderTeacherUnitLocks();
         this.renderTeacherStudentsTable();
@@ -4817,6 +5431,7 @@
       if (global.FirebaseService) {
         this.teacherSkillSubmissions = await FirebaseService.fetchAllSkillSubmissionsForTeacher();
         this.renderTeacherSkillsTable();
+        this.refreshTeacherDerivedViews();
         this.toast('🔄 โหลดใบงานแบบฝึกทักษะล่าสุดแล้ว');
       }
     },
@@ -4827,7 +5442,7 @@
       const filtered = this.getFilteredTeacherSkills();
 
       if (filtered.length === 0) {
-        wrap.innerHTML = `<div style="padding:12px; text-align:center; color:var(--text-muted); font-size:0.84rem;">ยังไม่มีใบงานแบบฝึกทักษะที่ส่งเข้ามาตามเงื่อนไขนี้</div>`;
+        wrap.innerHTML = `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:0.84rem;">ยังไม่มีใบงานแบบฝึกทักษะที่ส่งเข้ามาตามเงื่อนไขนี้</div>`;
         return;
       }
 
@@ -4840,16 +5455,17 @@
             ${filtered.map((s) => {
               const auto10 = Math.round((s.autoScore || 0) / 10);
               const graded = s.status === 'graded' && s.teacherScore >= 0;
+              const safeId = this.escHtml(String(s.id || '').replace(/\\/g, ''));
               return `
                 <tr>
                   <td><code>${this.escHtml(s.studentId)}</code></td>
                   <td>${this.escHtml(s.name)}</td>
                   <td>${this.escHtml(s.classRoom)}</td>
-                  <td><b>U${s.unitId}</b></td>
+                  <td><b>U${this.escHtml(s.unitId)}</b></td>
                   <td><span style="color:var(--cyan);">${auto10}/10 (${s.autoScore || 0}%)</span></td>
                   <td><b>${graded ? `${s.teacherScore}/10` : '-'}</b></td>
-                  <td>${graded ? '<span style="color:#4ade80;">✔ ตรวจแล้ว</span>' : '<span style="color:#facc15;">⏳ รอตรวจ</span>'}</td>
-                  <td><button class="px-btn px-btn-cyan px-btn-sm" onclick="App.openTeacherSkillGrader('${this.escHtml(s.id)}')">📝 ตรวจงาน</button></td>
+                  <td>${graded ? '<span class="score-cell-ok">✔ ตรวจแล้ว</span>' : '<span class="score-cell-pending">⏳ รอตรวจ</span>'}</td>
+                  <td><button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.openTeacherSkillGrader('${safeId}')">📝 ตรวจงาน</button></td>
                 </tr>
               `;
             }).join('')}
@@ -4869,19 +5485,20 @@
 
       const evalRes = this.evaluateSkillAnswers(sub.unitId, sub.answers);
       const defaultScore = sub.status === 'graded' && sub.teacherScore >= 0 ? sub.teacherScore : evalRes.suggestedScore10;
-      const esc = (v) => String(v || '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const esc = (v) => this.escHtml(v || '-');
+      const safeDocId = this.escHtml(String(sub.id || '').replace(/\\/g, ''));
 
       box.classList.remove('hidden');
       box.innerHTML = `
-        <div class="pixel-box pixel-box-gold" style="padding:14px; background:#070d1d;">
+        <div class="pixel-box pixel-box-gold" style="padding:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div>
-              <b style="color:var(--amber);">📝 ตรวจใบงานบทที่ ${sub.unitId}: ${esc(sub.name)} (${esc(sub.studentId)} / ${esc(sub.classRoom)})</b>
+              <b style="color:var(--amber);">📝 ตรวจใบงานบทที่ ${this.escHtml(sub.unitId)}: ${esc(sub.name)} (${esc(sub.studentId)} / ${esc(sub.classRoom)})</b>
               <div style="font-size:0.78rem; color:var(--text-muted);">ส่งเมื่อ: ${esc(sub.submittedAt)} | 🤖 Auto-Check ตรงคำสำคัญ ${evalRes.writtenMatched}/${evalRes.writtenTotal} ช่อง → แนะนำ <b>${evalRes.suggestedScore10}/10</b></div>
             </div>
             <div style="display:flex; gap:6px;">
-              <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.printTeacherSubmissionPDF('${sub.id}')">🖨️ พิมพ์ใบงาน (PDF)</button>
-              <button class="px-btn px-btn-sm" onclick="document.getElementById('teacher-skill-grader').classList.add('hidden')">✖ ปิดหน้าตรวจ</button>
+              <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.printTeacherSubmissionPDF('${safeDocId}')">🖨️ พิมพ์ใบงาน (PDF)</button>
+              <button type="button" class="px-btn px-btn-sm" onclick="document.getElementById('teacher-skill-grader').classList.add('hidden')">✖ ปิดหน้าตรวจ</button>
             </div>
           </div>
 
@@ -4893,8 +5510,8 @@
                   const ir = evalRes.itemResults[it.id] || { matched: false };
                   return `
                     <div style="margin-top:6px; padding-left:8px; border-left:3px solid ${ir.matched ? '#22c55e' : '#f59e0b'};">
-                      <div><b>${it.label}</b> ${esc(sub.answers[it.id] || '(ว่าง)')} <span style="font-size:0.74rem; color:${ir.matched ? '#4ade80' : '#facc15'};">${ir.matched ? '🟢 ตรงคำสำคัญ' : '🟡 ควรตรวจเพิ่ม'}</span></div>
-                      <div style="font-size:0.75rem; color:#94a3b8;">💡 เฉลย: ${it.model}</div>
+                      <div><b>${it.label}</b> ${esc(sub.answers[it.id] || '(ว่าง)')} <span style="font-size:0.74rem; color:${ir.matched ? 'var(--emerald)' : 'var(--amber)'};">${ir.matched ? '🟢 ตรงคำสำคัญ' : '🟡 ควรตรวจเพิ่ม'}</span></div>
+                      <div style="font-size:0.75rem; color:var(--text-muted);">💡 เฉลย: ${it.model}</div>
                     </div>
                   `;
                 }).join('')}
@@ -4920,7 +5537,7 @@
                   ${mp.rows.map((row) => {
                     const val = sub.answers[row.id] || '-';
                     const ok = val === row.ans;
-                    return `<div style="padding:4px 6px; border:1px solid ${ok ? '#22c55e' : '#ef4444'};">${ok ? '✔' : '✖'} ข้อ ${row.no}: ${esc(val)} <span style="color:#94a3b8;">(เฉลย: ${row.ans})</span></div>`;
+                    return `<div style="padding:4px 6px; border:1px solid ${ok ? '#22c55e' : '#ef4444'};">${ok ? '✔' : '✖'} ข้อ ${row.no}: ${esc(val)} <span style="color:var(--text-muted);">(เฉลย: ${row.ans})</span></div>`;
                   }).join('')}
                 </div>
               </div>
@@ -4934,9 +5551,9 @@
             </div>
             <div>
               <label style="font-size:0.78rem; color:var(--cyan);">ความเห็นครูผู้สอน (ส่งกลับนักศึกษา):</label>
-              <input id="tg-comment" class="px-input" value="${esc(sub.teacherComment || '')}" placeholder="เช่น ตอบครบถ้วนดีมาก / ทบทวนข้อ 4 เพิ่มเติม..." />
+              <input id="tg-comment" class="px-input" value="${this.escHtml(sub.teacherComment || '')}" placeholder="เช่น ตอบครบถ้วนดีมาก / ทบทวนข้อ 4 เพิ่มเติม..." />
             </div>
-            <button class="px-btn px-btn-emerald" onclick="App.saveTeacherSkillGrade('${sub.id}')">✅ บันทึกคะแนน</button>
+            <button type="button" class="px-btn px-btn-emerald" onclick="App.saveTeacherSkillGrade('${safeDocId}')">✅ บันทึกคะแนน</button>
           </div>
         </div>
       `;
@@ -4963,6 +5580,7 @@
         this.teacherSkillSubmissions[idx].teacherComment = res.teacherComment;
       }
       this.renderTeacherSkillsTable();
+      this.refreshTeacherDerivedViews();
       soundFX.playPowerUp();
       this.toast(`✅ บันทึกคะแนน ${res.teacherScore}/10 เรียบร้อยและส่งกลับหน้าแบบฝึกทักษะนักศึกษาแล้ว!`);
     },
@@ -4978,7 +5596,7 @@
       }
       const header = ['StudentID', 'Name', 'ClassRoom', 'Unit', 'AutoScorePct', 'Part2Score', 'TeacherScore', 'Status', 'TeacherComment', 'SubmittedAt'];
       const rows = list.map((s) => [
-        s.studentId, `"${s.name || ''}"`, `"${s.classRoom || ''}"`, `UNIT ${s.unitId}`,
+        s.studentId, `"${String(s.name || '').replace(/"/g, '""')}"`, `"${String(s.classRoom || '').replace(/"/g, '""')}"`, `UNIT ${s.unitId}`,
         `${s.autoScore || 0}%`, s.part2Total ? `${s.part2Score}/${s.part2Total}` : '-',
         s.status === 'graded' && s.teacherScore >= 0 ? `${s.teacherScore}/10` : 'รอตรวจ',
         s.status, `"${String(s.teacherComment || '').replace(/"/g, '""')}"`, s.submittedAt || ''
@@ -5003,10 +5621,10 @@
         return `
           <div class="teacher-unit-lock-card ${locked ? 'is-locked' : ''}">
             <div class="tul-info">
-              <b class="tul-code">${u.code}</b>: <span class="tul-title">${u.title}</span>
+              <b class="tul-code">${this.escHtml(u.code)}</b>: <span class="tul-title">${this.escHtml(u.title)}</span>
               <div class="tul-status">${locked ? '🔒 ล็อกอยู่ (นักศึกษาเข้าไม่ได้)' : '🔓 เปิดให้เรียนปกติ'}</div>
             </div>
-            <button class="px-btn ${locked ? 'px-btn-emerald' : 'px-btn-crimson'} px-btn-sm" style="white-space:nowrap;" onclick="App.toggleUnitLockUI(${u.id})">
+            <button type="button" class="px-btn ${locked ? 'px-btn-emerald' : 'px-btn-crimson'} px-btn-sm" style="white-space:nowrap;" onclick="App.toggleUnitLockUI(${u.id})">
               ${locked ? '🔓 ปลดล็อก' : '🔒 ล็อก'}
             </button>
           </div>
@@ -5027,6 +5645,7 @@
       }
       this.lockedUnits = res.lockedUnits;
       this.renderTeacherUnitLocks();
+      this.renderTeacherKpiStrip();
       this.renderDashboard();
       soundFX.playSelect();
       this.toast(willLock ? `🔒 ล็อกหน่วยที่ ${unitId} เรียบร้อยแล้ว` : `🔓 ปลดล็อกหน่วยที่ ${unitId} เรียบร้อยแล้ว`);
@@ -5042,6 +5661,7 @@
       }
       this.lockedUnits = res.lockedUnits;
       this.renderTeacherUnitLocks();
+      this.renderTeacherKpiStrip();
       this.renderDashboard();
       soundFX.playPowerUp();
       this.toast(lockAll ? '🔒 ล็อกหน่วยการเรียนรู้ทั้งหมด 10 หน่วยแล้ว' : '🔓 ปลดล็อกหน่วยการเรียนรู้ทั้งหมด 10 หน่วยแล้ว');
@@ -5065,10 +5685,11 @@
       const wrap = document.getElementById('teacher-students-table-wrap');
       if (!wrap) return;
       const allList = this.teacherStudentsList || [];
-      const grade4Count = allList.filter((s) => this.studentHasBadge(s, 'grade4_sure')).length;
+      const nonTeacherList = allList.filter((s) => s && !this.isTeacherRow(s));
+      const grade4Count = nonTeacherList.filter((s) => this.studentHasBadge(s, 'grade4_sure')).length;
       const counterEl = document.getElementById('teacher-grade4-counter');
       if (counterEl) {
-        counterEl.textContent = `🎓 เกรด4 แน่นอน: ${grade4Count} / ${allList.length} คน`;
+        counterEl.textContent = `🎓 เกรด4 แน่นอน: ${grade4Count} / ${nonTeacherList.length} คน`;
       }
 
       const q = (this.teacherStudentFilter || '').trim().toLowerCase();
@@ -5092,7 +5713,7 @@
       });
 
       if (filtered.length === 0) {
-        wrap.innerHTML = `<div style="padding:12px; text-align:center; color:var(--text-muted); font-size:0.85rem;">ไม่พบรายชื่อนักศึกษาที่ค้นหา</div>`;
+        wrap.innerHTML = `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:0.85rem;">ไม่พบรายชื่อนักศึกษาที่ค้นหา</div>`;
         return;
       }
 
@@ -5112,7 +5733,7 @@
             ${filtered.map((s) => {
               const coins = (s.state && typeof s.state.coins === 'number') ? s.state.coins : 0;
               const hasG4 = this.studentHasBadge(s, 'grade4_sure');
-              const safeUid = this.escHtml(s.uid);
+              const safeUid = this.escHtml(String(s.uid || '').replace(/\\/g, ''));
               const safeSid = this.escHtml(s.studentId);
               return `
               <tr>
@@ -5124,18 +5745,18 @@
                   🏅 ${s.badgeCount || 0}/${GameData.BADGES.length}
                   ${hasG4 ? '<div style="margin-top:3px;"><span class="grade4-pill">🎓 เกรด4 แน่นอน</span></div>' : ''}
                 </td>
-                <td style="white-space:nowrap;">
-                  ${hasG4
-                    ? `<button class="px-btn px-btn-violet px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', false)" title="คลิกเพื่อถอนเหรียญตรา เกรด4 แน่นอน">🎓 ถอนเกรด4</button>`
-                    : `<button class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', true)" title="มอบเหรียญตรา เกรด4 แน่นอน ให้นักศึกษาคนนี้">🎓 +เกรด4 แน่นอน</button>`
-                  }
-                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
-                  <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
-                  <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'full')" title="ล้างสถิติทุกอย่างของนักศึกษาคนนี้ (XP, เลเวล, เหรียญ 0, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ)">🧹 ล้างสถิติ</button>
-                  ${s.uid !== this.currentUid ? `
-                    <button class="px-btn px-btn-violet px-btn-sm" onclick="App.resetStudentPasswordUI('${safeUid}')" title="ตั้งรหัสผ่านใหม่ให้นักเรียน (คงข้อมูล EXP และใบงานเดิมไว้ครบ)">🔑 รีเซ็ตรหัส</button>
-                    <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRegistrationUI('${safeUid}')" title="ลบการลงทะเบียนและข้อมูลนักเรียน เพื่อให้ลงทะเบียนใหม่ด้วยรหัสเดิมได้">🗑️ ลบลงทะเบียน</button>
-                  ` : ''}
+                <td>
+                  <div class="teacher-action-group">
+                    ${hasG4
+                      ? `<button type="button" class="px-btn px-btn-violet px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', false)" title="คลิกเพื่อถอนเหรียญตรา เกรด4 แน่นอน">🎓 ถอนเกรด4</button>`
+                      : `<button type="button" class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', true)" title="มอบเหรียญตรา เกรด4 แน่นอน ให้นักศึกษาคนนี้">🎓 +เกรด4</button>`
+                    }
+                    ${s.uid !== this.currentUid ? `<button type="button" class="px-btn px-btn-violet px-btn-sm" onclick="App.resetStudentPasswordUI('${safeUid}')" title="ตั้งรหัสผ่านใหม่ให้นักเรียน (คงข้อมูล EXP และใบงานเดิมไว้ครบ)">🔑 รีเซ็ตรหัส</button>` : ''}
+                    <button type="button" class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
+                    <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
+                    <button type="button" class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'full')" title="ล้างสถิติทุกอย่างของนักศึกษาคนนี้ (XP, เลเวล, เหรียญ 0, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ)">🧹 ล้างสถิติ</button>
+                    ${s.uid !== this.currentUid ? `<button type="button" class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRegistrationUI('${safeUid}')" title="ลบการลงทะเบียนและข้อมูลนักเรียน เพื่อให้ลงทะเบียนใหม่ด้วยรหัสเดิมได้">🗑️ ลบลงทะเบียน</button>` : ''}
+                  </div>
                 </td>
               </tr>
               `;
@@ -5204,6 +5825,7 @@
         this.renderDashboard();
       }
       this.renderTeacherStudentsTable();
+      this.refreshTeacherDerivedViews();
       if (shouldGrant) {
         soundFX.playLevelUp();
         this.toast(`🎓 มอบเหรียญตรา "เกรด4 แน่นอน" ให้ ${target.name} (${target.studentId}) เรียบร้อย!`);
@@ -5218,6 +5840,7 @@
       if (global.FirebaseService) {
         this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
         this.renderTeacherStudentsTable();
+        this.refreshTeacherDerivedViews();
         this.toast('🔄 โหลดรายชื่อและ EXP นักศึกษาล่าสุดแล้ว');
       }
     },
@@ -5259,6 +5882,7 @@
         this.renderDashboard();
       }
       this.renderTeacherStudentsTable();
+      this.refreshTeacherDerivedViews();
       soundFX.playPowerUp();
       this.toast(mode === 'full'
         ? `🧹 ล้างสถิติทุกอย่างของ ${target.name} (${target.studentId}) เรียบร้อย!`
@@ -5315,6 +5939,7 @@
         this.renderTeacherSkillsTable();
       }
       this.renderTeacherStudentsTable();
+      this.refreshTeacherDerivedViews();
 
       if (res.failCount === 0) {
         soundFX.playPowerUp();
@@ -5375,6 +6000,7 @@
           }
         } catch (e) { /* keep existing submissions list */ }
       }
+      this.refreshTeacherDerivedViews();
 
       soundFX.playPowerUp();
       const doneMsg = `✅ รีเซ็ตรหัสผ่านให้ ${target.name} (${target.studentId}) เป็น "${newPass}" เรียบร้อยแล้ว!\nนักเรียนสามารถใช้รหัสนักศึกษาเดิมและรหัสผ่านใหม่เข้าสู่ระบบได้ทันที`;
@@ -5425,6 +6051,7 @@
       }
       this.renderTeacherStudentsTable();
       this.renderTeacherSkillsTable();
+      this.refreshTeacherDerivedViews();
       soundFX.playPowerUp();
       this.toast(`🗑️ ลบการลงทะเบียนของ ${target.name} (${target.studentId}) เรียบร้อยแล้ว (สามารถลงทะเบียนใหม่ได้ทันที)`);
     },
