@@ -70,6 +70,7 @@
     teacherSkillSearch: '',
     activeGradingDocId: null,
     teacherStudentFilter: '',
+    teacherStudentRoomFilter: 'all',
     currentUnitId: 1,
     currentTab: 'codex',
     selectedClassTemp: 'paladin',
@@ -77,9 +78,35 @@
     battle: null,
     arcade: null,
     labState: {},
+    labTimers: [],
     hpRegenTimerId: null,
     hpRegenTicksSinceSave: 0,
     bossAnswerStreak: 0,
+
+    escHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+
+    clearLabTimers() {
+      if (Array.isArray(this.labTimers) && this.labTimers.length > 0) {
+        this.labTimers.forEach((tid) => clearTimeout(tid));
+      }
+      this.labTimers = [];
+    },
+
+    addLabTimer(fn, delayMs) {
+      const tid = setTimeout(() => {
+        this.labTimers = (this.labTimers || []).filter((x) => x !== tid);
+        fn();
+      }, delayMs);
+      this.labTimers.push(tid);
+      return tid;
+    },
 
     getBossStreakKey() {
       const uidPart = this.currentUid || this.state.profile.studentId || 'guest';
@@ -259,10 +286,90 @@
           }
         });
       }
+      if (this.currentUid && typeof FirebaseService.subscribeStudentDoc === 'function') {
+        FirebaseService.subscribeStudentDoc(this.currentUid, (docData) => {
+          if (this.isTeacher) return;
+          const remoteBadges = docData && docData.state && Array.isArray(docData.state.badges)
+            ? docData.state.badges
+            : null;
+          if (!remoteBadges) return;
+          const hadGrade4 = this.state.badges.includes('grade4_sure');
+          const hasGrade4 = remoteBadges.includes('grade4_sure');
+          if (hadGrade4 !== hasGrade4) {
+            if (hasGrade4) {
+              this.state.badges.push('grade4_sure');
+              soundFX.playLevelUp();
+              this.toast('🎉 ครูผู้สอนมอบเหรียญตราพิเศษ "🎓 เกรด4 แน่นอน" ให้คุณแล้ว!');
+            } else {
+              this.state.badges = this.state.badges.filter((id) => id !== 'grade4_sure');
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
+            this.renderHUD();
+            this.renderDashboard();
+          }
+        });
+      }
+    },
+
+    applyTeacherUnlocks(shouldSave = true) {
+      if (!this.isTeacher) return false;
+      let changed = false;
+
+      // 1. ปลดล็อกเหรียญตราทั้งหมด (All Badges: ปกติ + พิเศษ)
+      const allBadgeIds = GameData.BADGES.map((b) => b.id);
+      const currentBadges = Array.isArray(this.state.badges) ? this.state.badges : [];
+      const mergedBadges = [...new Set([...currentBadges.filter((id) => allBadgeIds.includes(id)), ...allBadgeIds])];
+      if (mergedBadges.length !== currentBadges.length || allBadgeIds.some((id) => !currentBadges.includes(id))) {
+        this.state.badges = mergedBadges;
+        changed = true;
+      }
+
+      // 2. ปลดล็อกเลเวลสูงสุดทั้งหมด (Max Rank LV.10)
+      const maxRank = GameData.RANKS[GameData.RANKS.length - 1];
+      const maxRankXp = maxRank ? maxRank.minXp : 6000;
+      const curXp = Math.max(0, Math.round(Number(this.state.xp) || 0));
+      if (curXp < maxRankXp) {
+        this.state.xp = maxRankXp;
+        changed = true;
+      }
+
+      // 3. ปลดล็อกความคืบหน้าครบทุกหน่วยการเรียนรู้ (All 10 Units / Stages)
+      if (!this.state.unitProgress || typeof this.state.unitProgress !== 'object') {
+        this.state.unitProgress = createDefaultState().unitProgress;
+        changed = true;
+      }
+      for (const u of GameData.UNITS) {
+        const up = this.state.unitProgress[u.id] || { labCleared: false, bossCleared: false, bestScore: 0, stars: 0 };
+        const curBest = Math.round(Number(up.bestScore) || 0);
+        const curStars = Math.round(Number(up.stars) || 0);
+        if (!up.labCleared || !up.bossCleared || curBest < 100 || curStars < 3) {
+          this.state.unitProgress[u.id] = {
+            ...up,
+            labCleared: true,
+            bossCleared: true,
+            bestScore: Math.max(100, curBest),
+            stars: Math.max(3, curStars)
+          };
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        const stats = this.getPlayerStats();
+        if (this.state.hp < stats.maxHp) {
+          this.state.hp = stats.maxHp;
+        }
+        if (shouldSave) {
+          this.saveState(true);
+        }
+      }
+      return changed;
     },
 
     ensureTeacherDefaultProfile(teacherId) {
-      if (this.isTeacher && !this.state.profile.created) {
+      if (!this.isTeacher) return;
+      let changed = false;
+      if (!this.state.profile.created) {
         const cleanLabel = teacherId || 'teacher';
         const mage = this.getClassObj('mage');
         this.state.profile = {
@@ -273,9 +380,12 @@
           created: true
         };
         this.state.hp = mage.baseHp;
-        if (!this.state.badges.includes('first_login')) {
-          this.state.badges.push('first_login');
-        }
+        changed = true;
+      }
+      if (this.applyTeacherUnlocks(false)) {
+        changed = true;
+      }
+      if (changed) {
         this.saveState(true);
       }
     },
@@ -481,6 +591,10 @@
     },
 
     checkBadges() {
+      if (this.isTeacher) {
+        this.applyTeacherUnlocks(false);
+        return;
+      }
       if (this.state.profile.created) this.unlockBadge('first_login');
       const totalUnits = GameData.UNITS.length;
       let clearedCount = 0;
@@ -575,6 +689,8 @@
       document.getElementById('hud-level').textContent = `LV.${current.level}`;
       const teacherBadge = document.getElementById('hud-teacher-badge');
       if (teacherBadge) teacherBadge.classList.toggle('hidden', !this.isTeacher);
+      const grade4Badge = document.getElementById('hud-grade4-badge');
+      if (grade4Badge) grade4Badge.classList.toggle('hidden', !this.state.badges.includes('grade4_sure'));
       const teacherMenuBtn = document.getElementById('btn-teacher-menu');
       const isCloud = global.FirebaseService && FirebaseService.isCloud();
       if (teacherMenuBtn) teacherMenuBtn.classList.toggle('hidden', isCloud ? !this.isTeacher : false);
@@ -657,7 +773,7 @@
           </div>
           <div style="flex:1; min-width:210px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span class="pixel-title" style="font-size:1rem; color:var(--cyan);">${this.state.profile.name || 'ผู้เล่นใหม่'}</span>
+              <span class="pixel-title" style="font-size:1rem; color:var(--cyan);">${this.escHtml(this.state.profile.name || 'ผู้เล่นใหม่')}</span>
               <span class="hud-badge-lv">LV.${current.level}</span>
               ${this.isTeacher ? '<span class="teacher-badge">👑 ครูผู้สอน</span>' : ''}
             </div>
@@ -716,7 +832,7 @@
             ${PixelSprites.render(c.sprite, 64)}
           </div>
           <div style="font-weight:700; color:${c.color};">${c.name}</div>
-          <div style="font-size:0.85rem; color:#fff;">${c.thName}</div>
+          <div class="class-th-name" style="font-size:0.85rem; color:#fff;">${c.thName}</div>
           <div style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">${c.perk}</div>
         </div>
       `).join('');
@@ -756,7 +872,7 @@
             ${PixelSprites.render(c.sprite, 56)}
           </div>
           <div style="font-weight:700; color:${c.color}; font-size:0.9rem;">${c.name}</div>
-          <div style="font-size:0.82rem; color:#fff;">${c.thName}</div>
+          <div class="class-th-name" style="font-size:0.82rem; color:#fff;">${c.thName}</div>
           <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">${c.perk}</div>
         </div>
       `).join('');
@@ -805,6 +921,7 @@
       this.currentUid = res.uid;
       this.isTeacher = Boolean(res.isTeacher);
       this.applyLoadedState(res.state, res.studentId);
+      this.loadBossStreak();
       this.ensureTeacherDefaultProfile(res.studentId);
       this.syncDailyReset();
       await this.refreshCloudCourseData();
@@ -873,8 +990,10 @@
       }
 
       this.currentUid = res.uid;
-      this.isTeacher = false;
+      this.isTeacher = Boolean(res.isTeacher);
       this.applyLoadedState(res.state || fresh, res.studentId);
+      this.loadBossStreak();
+      this.ensureTeacherDefaultProfile(res.studentId);
       await this.refreshCloudCourseData();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
@@ -927,6 +1046,9 @@
         if (typeof FirebaseService.unsubscribeLockedUnits === 'function') {
           FirebaseService.unsubscribeLockedUnits();
         }
+        if (typeof FirebaseService.unsubscribeStudentDoc === 'function') {
+          FirebaseService.unsubscribeStudentDoc();
+        }
         await FirebaseService.flushSave();
         await FirebaseService.logout();
       }
@@ -972,6 +1094,9 @@
           this.state.inventory.shield = (this.state.inventory.shield || 0) + 1;
         }
         this.unlockBadge('first_login');
+      } else {
+        const stats = this.getPlayerStats();
+        if (this.state.hp > stats.maxHp) this.state.hp = stats.maxHp;
       }
       this.saveState(true);
       this.closeModal('modal-profile');
@@ -984,6 +1109,15 @@
     closeModal(id) {
       soundFX.playSelect();
       document.getElementById(id).classList.add('hidden');
+    },
+
+    toggleTeacherModalExpand() {
+      soundFX.playSelect();
+      const modal = document.getElementById('modal-teacher');
+      const btn = document.getElementById('btn-teacher-expand');
+      if (!modal) return;
+      const expanded = modal.classList.toggle('teacher-modal-expanded');
+      if (btn) btn.textContent = expanded ? '🗗 ย่อหน้าต่าง' : '⛶ เต็มจอ';
     },
 
     toggleSFX() {
@@ -1007,6 +1141,7 @@
     showWorldMap() {
       soundFX.playSelect();
       this.stopBattleTimer();
+      this.clearLabTimers();
       this.battle = null;
       this.touchHpRegenTimestamp();
       document.getElementById('view-stage').classList.add('hidden');
@@ -1148,6 +1283,7 @@
       soundFX.playSelect();
       this.currentUnitId = unitId;
       this.stopBattleTimer();
+      this.clearLabTimers();
       const unit = GameData.UNITS.find((u) => u.id === unitId);
       if (!unit) return;
 
@@ -1193,6 +1329,7 @@
         if (bodyEl) bodyEl.classList.toggle('hidden', t !== tab);
       });
       if (tab !== 'boss') this.stopBattleTimer();
+      if (tab !== 'lab') this.clearLabTimers();
     },
 
     /* ---------------- SKILL EXERCISES (UNITS 1 & 2) ---------------- */
@@ -1441,16 +1578,27 @@
         return;
       }
       const sub = await FirebaseService.fetchStudentSkillSubmission(this.currentUid, unitId);
+      if (this.currentUnitId !== unitId) return;
       this.activeSkillSubmission = sub || null;
       const banner = document.getElementById('skill-teacher-grade-banner');
       const pill = document.getElementById('skill-status-pill');
 
       if (sub && sub.answers) {
-        // Hydrate answers from Cloud if user logged in on another device
+        // Hydrate answers from Cloud if user logged in on another device, and persist locally so unsubmit never loses text
+        const localSaved = this.loadSkillAnswers(unitId);
+        let localUpdated = false;
         Object.entries(sub.answers).forEach(([key, val]) => {
           const field = document.getElementById(`sk-${key}`);
           if (field && !field.value && val) field.value = val;
+          if (val && !localSaved.answers[key]) {
+            localSaved.answers[key] = val;
+            localUpdated = true;
+          }
         });
+        if (localUpdated || !localSaved.completed) {
+          localSaved.completed = true;
+          try { localStorage.setItem(this.getSkillStorageKey(unitId), JSON.stringify(localSaved)); } catch (e) { /* ignore */ }
+        }
       }
 
       if (!sub) {
@@ -1481,7 +1629,7 @@
             <div style="padding:12px 14px; background:rgba(16,185,129,0.16); border:2px solid var(--emerald); font-size:0.88rem;">
               <b style="color:#4ade80;">✅ ครูผู้สอนตรวจแบบฝึกทักษะนี้แล้ว! คะแนนที่ได้: ${sub.teacherScore} / 10 คะแนน</b>
               <div style="font-size:0.8rem; color:#fde68a; margin-top:4px;">🔒 ใบงานนี้ได้รับคะแนนแล้ว ไม่สามารถแก้ไขหรือส่งซ้ำได้ (สามารถพิมพ์ใบงาน PDF หรือดูแนวคำตอบได้)</div>
-              ${sub.teacherComment ? `<div style="margin-top:4px; color:#e2e8f0;">💬 ความเห็นครู: ${sub.teacherComment}</div>` : ''}
+              ${sub.teacherComment ? `<div style="margin-top:4px; color:#e2e8f0;">💬 ความเห็นครู: ${this.escHtml(sub.teacherComment)}</div>` : ''}
             </div>
           `;
         }
@@ -1494,7 +1642,7 @@
           banner.classList.remove('hidden');
           banner.innerHTML = `
             <div style="padding:10px 14px; background:rgba(56,189,248,0.12); border:2px solid var(--cyan); font-size:0.84rem; color:#bae6fd;">
-              ☁️ ส่งงานให้ครูเรียบร้อยแล้วเมื่อ <b>${sub.submittedAt || '-'}</b> (คะแนนแนะนำเบื้องต้น: <b>${Math.round((sub.autoScore || 0) / 10)}/10</b> — รอครูตรวจ)
+              ☁️ ส่งงานให้ครูเรียบร้อยแล้วเมื่อ <b>${this.escHtml(sub.submittedAt || '-')}</b> (คะแนนแนะนำเบื้องต้น: <b>${Math.round((sub.autoScore || 0) / 10)}/10</b> — รอครูตรวจ)
               <div style="margin-top:4px; font-size:0.8rem; color:#cbd5e1;">หากต้องการแก้ไขคำตอบ กดปุ่ม <b>↩️ ยกเลิกการส่งเพื่อแก้ไขคำตอบ</b> ด้านล่างก่อนครูตรวจ</div>
             </div>
           `;
@@ -1634,12 +1782,16 @@
       `;
 
       document.body.classList.add('printing-skill');
+      const cleanupPrint = () => {
+        document.body.classList.remove('printing-skill');
+        window.removeEventListener('afterprint', cleanupPrint);
+      };
+      window.addEventListener('afterprint', cleanupPrint, { once: true });
       setTimeout(() => {
         window.print();
-        setTimeout(() => {
-          document.body.classList.remove('printing-skill');
-        }, 400);
-      }, 100);
+        // Fallback cleanup after print dialog closes in browsers without afterprint
+        setTimeout(cleanupPrint, 2500);
+      }, 80);
     },
 
     toggleSkillModelAnswers() {
@@ -1753,7 +1905,10 @@
           part2Total: connTotal
         });
         if (res.ok) {
-          cloudMsg = ' | ☁️ ส่งใบงานขึ้นระบบให้ครูตรวจเรียบร้อยแล้ว!';
+          const isCloudMode = FirebaseService.isCloud();
+          cloudMsg = isCloudMode
+            ? ' | ☁️ ส่งใบงานขึ้นระบบให้ครูตรวจเรียบร้อยแล้ว!'
+            : ' | 💾 บันทึกใบงานในระบบเครื่องนี้เรียบร้อยแล้ว!';
           const hadSub = this.state.badges.includes('skill_submitter');
           this.unlockBadge('skill_submitter');
           if (!hadSub) {
@@ -2193,13 +2348,17 @@
 
     lab2ResetWires() {
       soundFX.playSelect();
+      this.clearLabTimers();
       const s = this.labState[2];
+      s.testing = false;
       s.pins = Array(8).fill(null);
       s.crimped = false;
       s.testerPassed = false;
-      document.getElementById('lab2-tester-status').textContent = 'พร้อมทดสอบ';
+      const stEl = document.getElementById('lab2-tester-status');
+      if (stEl) stEl.textContent = 'พร้อมทดสอบ';
       for (let p = 1; p <= 8; p++) {
-        document.getElementById(`led-${p}`).className = 'tester-led';
+        const led = document.getElementById(`led-${p}`);
+        if (led) led.className = 'tester-led';
       }
       this.lab2RenderPins();
     },
@@ -2222,24 +2381,31 @@
         alert('กรุณากด "บีบหัวสายด้วยคีม (Crimp)" ก่อนทดสอบสาย!');
         return;
       }
+      if (s.testing) return;
+      s.testing = true;
+      this.clearLabTimers();
       s.attempts += 1;
       const targetOrder = s.standard === 'T568A' ? GameData.T568A_ORDER : GameData.T568B_ORDER;
       let allOk = true;
       for (let i = 1; i <= 8; i++) {
-        document.getElementById(`led-${i}`).className = 'tester-led';
+        const led = document.getElementById(`led-${i}`);
+        if (led) led.className = 'tester-led';
       }
-      document.getElementById('lab2-tester-status').textContent = 'กำลังสแกนพิน 1-8...';
+      const statusInit = document.getElementById('lab2-tester-status');
+      if (statusInit) statusInit.textContent = 'กำลังสแกนพิน 1-8...';
 
       for (let i = 0; i < 8; i++) {
         const ok = s.pins[i] === targetOrder[i];
         if (!ok) allOk = false;
-        setTimeout(() => {
+        this.addLabTimer(() => {
           soundFX.playTesterBeep(i + 1);
           const led = document.getElementById(`led-${i + 1}`);
           if (led) led.classList.add(ok ? 'led-ok' : 'led-fail');
           if (i === 7) {
+            s.testing = false;
             s.testerPassed = allOk;
             const stEl = document.getElementById('lab2-tester-status');
+            if (!stEl) return;
             if (allOk) {
               stEl.innerHTML = `<b style="color:var(--emerald)">PASS! สายตรงมาตรฐาน ${s.standard} ✔</b>`;
               if (s.attempts === 1 && s.standard === 'T568B') this.unlockBadge('perfect_crimper');
@@ -2370,6 +2536,7 @@
       document.getElementById('osi-name-1').value = 'Physical';
       document.getElementById('osi-pdu-1').value = 'Bits';
       document.getElementById('osi-proto-1').value = 'UTP / Fiber / Hub';
+      this.renderLab3SVG();
       this.toast('💡 ใส่คำใบ้ Layer 7 และ Layer 1 ให้แล้ว!');
     },
 
@@ -2410,12 +2577,15 @@
         'L2 Data Link: ห่อ MAC Header + FCS → [Frame]',
         'L1 Physical: แปลงเป็น Bits 01011001 ส่งข้ามสายไฟเบอร์สำเร็จ! ✔'
       ];
+      this.clearLabTimers();
       const box = document.getElementById('lab3-encap-box');
       box.innerHTML = '';
       steps.forEach((st, idx) => {
-        setTimeout(() => {
+        this.addLabTimer(() => {
+          const curBox = document.getElementById('lab3-encap-box');
+          if (!curBox) return;
           soundFX.playTesterBeep(idx + 1);
-          box.innerHTML += `<div>▶ ${st}</div>`;
+          curBox.innerHTML += `<div>▶ ${st}</div>`;
           if (idx === steps.length - 1) {
             this.completeUnitLab(3, 'ผ่าน Lab 3 หอคอย OSI 7 Layers');
           }
@@ -2443,9 +2613,9 @@
                   <b style="color:var(--crimson);">PC-01 (แจ้งเตือน: IP Conflict ชน Gateway!)</b>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
-                  <div><small>IPv4 Address</small><input id="pc1-ip" class="pc-input" value="192.168.10.1" /></div>
-                  <div><small>Subnet Mask</small><input id="pc1-mask" class="pc-input" value="255.255.255.0" /></div>
-                  <div><small>Gateway</small><input id="pc1-gw" class="pc-input" value="192.168.10.1" /></div>
+                  <div><small>IPv4 Address</small><input id="pc1-ip" class="pc-input" value="192.168.10.1" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Subnet Mask</small><input id="pc1-mask" class="pc-input" value="255.255.255.0" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Gateway</small><input id="pc1-gw" class="pc-input" value="192.168.10.1" oninput="App.lab4MarkDirty()" /></div>
                 </div>
               </div>
 
@@ -2454,9 +2624,9 @@
                   <b style="color:var(--crimson);">PC-02 (แจ้งเตือน: อยู่คนละ Network ID!)</b>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
-                  <div><small>IPv4 Address</small><input id="pc2-ip" class="pc-input" value="192.168.99.25" /></div>
-                  <div><small>Subnet Mask</small><input id="pc2-mask" class="pc-input" value="255.255.255.0" /></div>
-                  <div><small>Gateway</small><input id="pc2-gw" class="pc-input" value="192.168.10.1" /></div>
+                  <div><small>IPv4 Address</small><input id="pc2-ip" class="pc-input" value="192.168.99.25" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Subnet Mask</small><input id="pc2-mask" class="pc-input" value="255.255.255.0" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Gateway</small><input id="pc2-gw" class="pc-input" value="192.168.10.1" oninput="App.lab4MarkDirty()" /></div>
                 </div>
               </div>
 
@@ -2465,9 +2635,9 @@
                   <b style="color:var(--crimson);">PC-03 (แจ้งเตือน: ออกเน็ตไม่ได้ Gateway ผิด!)</b>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
-                  <div><small>IPv4 Address</small><input id="pc3-ip" class="pc-input" value="192.168.10.30" /></div>
-                  <div><small>Subnet Mask</small><input id="pc3-mask" class="pc-input" value="255.255.255.0" /></div>
-                  <div><small>Gateway</small><input id="pc3-gw" class="pc-input" value="192.168.10.254" /></div>
+                  <div><small>IPv4 Address</small><input id="pc3-ip" class="pc-input" value="192.168.10.30" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Subnet Mask</small><input id="pc3-mask" class="pc-input" value="255.255.255.0" oninput="App.lab4MarkDirty()" /></div>
+                  <div><small>Gateway</small><input id="pc3-gw" class="pc-input" value="192.168.10.254" oninput="App.lab4MarkDirty()" /></div>
                 </div>
               </div>
               <button class="px-btn px-btn-emerald" onclick="App.lab4ValidatePCs()">💾 บันทึกการตั้งค่า IP ทั้ง 3 เครื่อง</button>
@@ -2529,6 +2699,12 @@
           <text x="553" y="106" fill="#cbd5e1" font-size="9" text-anchor="middle">8.8.8.8</text>
         </svg>
       `;
+    },
+
+    lab4MarkDirty() {
+      if (this.labState[4]) this.labState[4].allFixed = false;
+      [1, 2, 3].forEach((n) => document.getElementById(`pc-card-${n}`)?.classList.remove('fixed'));
+      this.renderLab8SVG(false, false, false);
     },
 
     lab4IsValidOctetHost(ip, usedIps) {
@@ -2727,13 +2903,16 @@
         { k: 'R - REQUEST', m: 'Client: ตกลงครับ ขอเช่าใช้ IP 192.168.50.101!', c: '#a855f7' },
         { k: 'A - ACKNOWLEDGE', m: 'DHCP Server: อนุมัติ! Client เชื่อมต่อ Wi-Fi 6 (WPA3) สำเร็จ!', c: '#facc15' }
       ];
+      this.clearLabTimers();
       const log = document.getElementById('lab5-dora-log');
       log.innerHTML = '';
       steps.forEach((st, idx) => {
-        setTimeout(() => {
+        this.addLabTimer(() => {
+          const curLog = document.getElementById('lab5-dora-log');
+          if (!curLog) return;
           soundFX.playTesterBeep(idx + 2);
           this.renderLab5SVG(idx + 1);
-          log.innerHTML += `<div style="border:2px solid ${st.c}; padding:8px; color:#fff;"><b style="color:${st.c}">${st.k}</b><br/>${st.m}</div>`;
+          curLog.innerHTML += `<div style="border:2px solid ${st.c}; padding:8px; color:#e2e8f0; background:#0f172a;"><b style="color:${st.c}">${st.k}</b><br/>${st.m}</div>`;
           if (idx === steps.length - 1) {
             this.completeUnitLab(5, 'ผ่าน Lab 5 Wi-Fi & DHCP DORA');
           }
@@ -2865,11 +3044,14 @@
         '🛡️ BLOCKED TCP:445 — สกัดมัลแวร์ Ransomware จากภายนอกสำเร็จ!',
         '✔ ALLOW UDP:53 — ระบบ DNS แปลงชื่อโดเมนทำงานราบรื่น'
       ];
+      this.clearLabTimers();
       log.innerHTML = '';
       waves.forEach((w, idx) => {
-        setTimeout(() => {
+        this.addLabTimer(() => {
+          const curLog = document.getElementById('lab6-fw-log');
+          if (!curLog) return;
           soundFX.playTesterBeep(idx + 3);
-          log.innerHTML += `<div style="color:${w.startsWith('🛡️') ? '#fbbf24' : '#4ade80'}">${w}</div>`;
+          curLog.innerHTML += `<div style="color:${w.startsWith('🛡️') ? '#fbbf24' : '#4ade80'}">${w}</div>`;
           if (idx === waves.length - 1) {
             this.completeUnitLab(9, 'ผ่าน Lab 9 Windows Firewall & ป้องกันภัยคุกคาม');
           }
@@ -3097,16 +3279,16 @@
         <svg viewBox="0 0 600 185" class="pixel-infographic-svg" shape-rendering="crispEdges">
           <rect width="600" height="185" fill="#070d1d"/>
           <rect x="20" y="20" width="212" height="145" fill="#0f172a" stroke="${wgOk && gwOk ? '#22c55e' : '#3b82f6'}" stroke-width="3"/>
-          <text x="126" y="42" fill="#60a5fa" font-size="12" font-weight="bold" text-anchor="middle">🪟 ${name}</text>
-          <text x="126" y="62" fill="${wgOk ? '#4ade80' : '#facc15'}" font-size="10" text-anchor="middle">Workgroup: ${wg}</text>
-          <text x="126" y="82" fill="#e2e8f0" font-size="10" text-anchor="middle">IP: ${ip}</text>
-          <text x="126" y="98" fill="${gwOk ? '#4ade80' : '#fca5a5'}" font-size="10" text-anchor="middle">GW: ${gw}</text>
+          <text x="126" y="42" fill="#60a5fa" font-size="12" font-weight="bold" text-anchor="middle">🪟 ${this.escHtml(name)}</text>
+          <text x="126" y="62" fill="${wgOk ? '#4ade80' : '#facc15'}" font-size="10" text-anchor="middle">Workgroup: ${this.escHtml(wg)}</text>
+          <text x="126" y="82" fill="#e2e8f0" font-size="10" text-anchor="middle">IP: ${this.escHtml(ip)}</text>
+          <text x="126" y="98" fill="${gwOk ? '#4ade80' : '#fca5a5'}" font-size="10" text-anchor="middle">GW: ${this.escHtml(gw)}</text>
           <rect x="34" y="112" width="88" height="38" fill="#1e293b" stroke="${folder ? '#22c55e' : '#475569'}"/><text x="78" y="135" fill="${folder ? '#4ade80' : '#94a3b8'}" font-size="10" text-anchor="middle">📁 ${folder ? 'Shared' : 'Closed'}</text>
           <rect x="130" y="112" width="88" height="38" fill="#1e293b" stroke="${printer ? '#22c55e' : '#475569'}"/><text x="174" y="135" fill="${printer ? '#4ade80' : '#94a3b8'}" font-size="10" text-anchor="middle">🖨️ ${printer ? 'Shared' : 'Closed'}</text>
 
           <line x1="234" y1="92" x2="394" y2="92" stroke="${disc && folder ? '#22c55e' : '#64748b'}" stroke-width="4" stroke-dasharray="8,5"/>
           <rect x="246" y="66" width="136" height="22" fill="#1e293b" stroke="#a855f7"/>
-          <text x="314" y="81" fill="#e9d5ff" font-size="9" text-anchor="middle">${unc.slice(0, 22)}</text>
+          <text x="314" y="81" fill="#e9d5ff" font-size="9" text-anchor="middle">${this.escHtml(unc.slice(0, 22))}</text>
 
           <rect x="396" y="38" width="184" height="108" fill="#0f172a" stroke="${disc ? '#38bdf8' : '#64748b'}" stroke-width="3"/>
           <text x="488" y="68" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">💻 CLIENT PC</text>
@@ -3149,7 +3331,7 @@
         return;
       }
       soundFX.playPowerUp();
-      log.innerHTML = `<div style="color:#4ade80;">✔ เชื่อมต่อ <code>${unc}</code> สำเร็จ! พบโฟลเดอร์แชร์ Homework และเครื่องพิมพ์ LAB-LaserJet ใน Workgroup ROOM301</div>`;
+      log.innerHTML = `<div style="color:#4ade80;">✔ เชื่อมต่อ <code>${this.escHtml(unc)}</code> สำเร็จ! พบโฟลเดอร์แชร์ Homework และเครื่องพิมพ์ LAB-LaserJet ใน Workgroup ROOM301</div>`;
       this.completeUnitLab(6, 'ผ่าน Lab 6 การใช้งานเครือข่ายใน Windows');
     },
 
@@ -3300,11 +3482,14 @@
         `[NET] Bridged Adapter Active → Assigned LAN IP 192.168.10.5/24`,
         `✔ [READY] ${nosName} บูตสำเร็จและพร้อมให้บริการในเครือข่ายแล้ว! (บันทึก Snapshot สำเร็จ)`
       ];
+      this.clearLabTimers();
       log.innerHTML = '';
       steps.forEach((line, idx) => {
-        setTimeout(() => {
+        this.addLabTimer(() => {
+          const curLog = document.getElementById('lab-nos-log');
+          if (!curLog) return;
           soundFX.playTesterBeep(idx + 2);
-          log.innerHTML += `<div style="color:${idx === steps.length - 1 ? '#4ade80' : '#38bdf8'}">${line}</div>`;
+          curLog.innerHTML += `<div style="color:${idx === steps.length - 1 ? '#4ade80' : '#38bdf8'}">${line}</div>`;
           if (idx === steps.length - 1) {
             this.completeUnitLab(7, 'ผ่าน Lab 7 ติดตั้งระบบปฏิบัติการเครือข่ายบน VM');
           }
@@ -3479,6 +3664,8 @@
 
     renderBossLobby(unit) {
       const prog = this.state.unitProgress[unit.id];
+      const questions = this.getUnitQuestions(unit.id);
+      const totalQ = questions.length;
       const labBuff = prog.labCleared ? '⚡ บัฟห้อง Lab ทำงาน: พลังโจมตี +10 ต่อบอส!' : '💡 คำแนะนำ: ผ่าน Lab ขั้นที่ 2 ก่อนเพื่อรับโบนัสโจมตี +10';
       document.getElementById('stage-body-boss').innerHTML = `
         <div class="battle-arena" style="text-align:center;">
@@ -3486,9 +3673,16 @@
             ${PixelSprites.render(unit.boss.sprite, 108)}
           </div>
           <h2 class="pixel-title" style="color:var(--crimson); font-size:1.4rem;">${unit.boss.name}</h2>
-          <div style="font-size:1.05rem; color:#fff; margin-top:4px;">${unit.boss.thName} (HP: ${unit.boss.hp})</div>
+          <div style="font-size:1.05rem; color:#fff; margin-top:4px;">${unit.boss.thName} (HP: ${unit.boss.hp} | คำถามทั้งหมด ${totalQ} ข้อ)</div>
           <p style="color:var(--amber); margin:10px auto; max-width:560px; font-style:italic;">"${unit.boss.taunt}"</p>
-          <div style="color:var(--cyan); font-size:0.9rem; margin-bottom:16px;">${labBuff}</div>
+          <div style="color:var(--cyan); font-size:0.9rem; margin-bottom:8px;">${labBuff}</div>
+          <div class="boss-rules-box">
+            <div style="font-weight:700; color:var(--amber); margin-bottom:4px;">📋 กติกาการดวลบอสและการให้ดาว (ต้องตอบให้ครบทุกข้อ ${totalQ}/${totalQ} ข้อ):</div>
+            <div>• <b style="color:#facc15;">★★★ (3 ดาว)</b>: ตอบถูกครบทุกข้อ <b>100%</b> (${totalQ}/${totalQ} ข้อ)</div>
+            <div>• <b style="color:#38bdf8;">★★☆ (2 ดาว)</b>: ตอบถูกไม่ครบทุกข้อ แต่ได้ <b>70% – 99%</b> (ลดลง 1 ดาว)</div>
+            <div>• <b style="color:#4ade80;">★☆☆ (1 ดาว)</b>: ตอบถูก <b>50% – 69%</b> (ลดลง 2 ดาว)</div>
+            <div>• <b style="color:#f87171;">ไม่ผ่าน (0 ดาว)</b>: ตอบถูกน้อยกว่า 50% (ต้องลองสู้ใหม่อีกครั้ง)</div>
+          </div>
           <button class="px-btn px-btn-crimson" onclick="App.startBossBattle(${unit.id})">⚔️ เริ่มการต่อสู้กับบอส!</button>
         </div>
       `;
@@ -3517,9 +3711,12 @@
         qIndex: 0,
         bossHp: unit.boss.hp,
         bossMaxHp: unit.boss.hp,
+        overkillDmg: 0,
         combo: 0,
         maxCombo: 0,
         correctCount: 0,
+        wrongCount: 0,
+        eliminatedOptions: [],
         shieldActive: false,
         answered: false,
         finished: false,
@@ -3564,21 +3761,29 @@
       const q = b.questions[b.qIndex];
       const bossPct = Math.max(0, Math.round((b.bossHp / b.bossMaxHp) * 100));
       const heroPct = Math.max(0, Math.round((this.state.hp / stats.maxHp) * 100));
+      const eliminated = Array.isArray(b.eliminatedOptions) ? b.eliminatedOptions : [];
+      const remainingCount = Math.max(1, b.questions.length - b.qIndex);
 
       document.getElementById('stage-body-boss').innerHTML = `
         <div class="battle-arena">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-            <span class="unit-code" style="color:var(--cyan);">ข้อที่ ${b.qIndex + 1} / ${b.questions.length}</span>
+            <span class="unit-code" style="color:var(--cyan);">ข้อที่ ${b.qIndex + 1} / ${b.questions.length} (ถูกแล้ว ${b.correctCount})</span>
             <span id="battle-combo-pill" class="combo-pill">🔥 COMBO x${b.combo}</span>
             <span class="res-pill" style="border-color:var(--amber);">⏱️ เวลา: <b id="battle-timer-val" style="color:var(--amber);">${b.timeLeft}s</b></span>
           </div>
 
+          ${b.bossHp <= 0 ? `
+            <div class="boss-overkill-banner">
+              ⚡ บอสพลังชีวิตหมดแล้ว! (Overkill +${b.overkillDmg}) — ตอบคำถามที่เหลืออีก ${remainingCount} ข้อให้ครบทุกข้อเพื่อปิดฉากและคว้า ★★★ (3 ดาว)!
+            </div>
+          ` : ''}
+
           <div class="battle-stage">
             <div class="combatant">
               <div id="hero-sprite-stage" class="sprite-stage">${PixelSprites.render(cls.sprite, 88)}</div>
-              <b>${this.state.profile.name || 'ผู้กล้า'} ${b.shieldActive ? '🛡️' : ''}</b>
+              <b style="color:#f8fafc;">${this.escHtml(this.state.profile.name || 'ผู้กล้า')} ${b.shieldActive ? '🛡️' : ''}</b>
               <div class="pixel-bar-track" style="width:180px;"><div id="battle-hero-bar" class="pixel-bar-fill bar-hp" style="width:${heroPct}%"></div></div>
-              <small id="battle-hero-hp-text">${this.state.hp} / ${stats.maxHp} HP</small>
+              <small id="battle-hero-hp-text" style="color:#e2e8f0;">${this.state.hp} / ${stats.maxHp} HP</small>
             </div>
 
             <div class="pixel-title" style="color:var(--amber); font-size:1.3rem;">VS</div>
@@ -3587,18 +3792,21 @@
               <div id="boss-sprite-stage" class="sprite-stage">${PixelSprites.render(b.unit.boss.sprite, 92)}</div>
               <b style="color:var(--crimson);">${b.unit.boss.thName}</b>
               <div class="pixel-bar-track" style="width:180px;"><div id="battle-boss-bar" class="pixel-bar-fill bar-boss" style="width:${bossPct}%"></div></div>
-              <small id="battle-boss-hp-text">${b.bossHp} / ${b.bossMaxHp} HP</small>
+              <small id="battle-boss-hp-text" style="color:#e2e8f0;">${b.bossHp} / ${b.bossMaxHp} HP${b.bossHp <= 0 ? ' (OVERKILL!)' : ''}</small>
             </div>
           </div>
 
           <div class="pixel-box" style="padding:16px;">
-            <h3 style="font-size:1.08rem; color:#fff;">❓ ${q.q}</h3>
+            <h3 style="font-size:1.08rem; color:var(--text-main);">❓ ${this.escHtml(q.q)}</h3>
             <div class="quiz-options-grid" id="battle-options">
-              ${q.options.map((opt, idx) => `
-                <button id="b-opt-${idx}" class="quiz-option-btn" onclick="App.handleBattleAnswer(${idx})">
-                  <b>${['ก', 'ข', 'ค', 'ง'][idx] || idx + 1}.</b> ${opt}
-                </button>
-              `).join('')}
+              ${q.options.map((opt, idx) => {
+                const isElim = eliminated.includes(idx);
+                return `
+                  <button id="b-opt-${idx}" class="quiz-option-btn" ${isElim ? 'disabled style="opacity:0.25;"' : ''} onclick="App.handleBattleAnswer(${idx})">
+                    <b>${['ก', 'ข', 'ค', 'ง'][idx] || idx + 1}.</b> ${this.escHtml(opt)}
+                  </button>
+                `;
+              }).join('')}
             </div>
 
             <div id="battle-feedback" style="margin-top:12px;"></div>
@@ -3642,12 +3850,17 @@
         this.toast('🛡️ เปิดเกราะ Firewall Shield กันดาเมจ 1 ครั้ง!');
         this.renderBattleUI();
       } else if (type === 'analyzer') {
+        if (Array.isArray(this.battle.eliminatedOptions) && this.battle.eliminatedOptions.length > 0) {
+          this.toast('🔍 ใช้ 50/50 กับข้อนี้ไปแล้ว!');
+          return;
+        }
         const q = this.battle.questions[this.battle.qIndex];
         const wrongIndices = q.options.map((_, i) => i).filter((i) => i !== q.ans);
         if (wrongIndices.length < 2) return;
         this.state.inventory.analyzer -= 1;
+        this.battle.eliminatedOptions = wrongIndices.slice(0, 2);
         soundFX.playPowerUp();
-        wrongIndices.slice(0, 2).forEach((wi) => {
+        this.battle.eliminatedOptions.forEach((wi) => {
           const btn = document.getElementById(`b-opt-${wi}`);
           if (btn) {
             btn.disabled = true;
@@ -3669,6 +3882,8 @@
       const q = b.questions[b.qIndex];
       const stats = this.getPlayerStats();
       const isCorrect = selectedIdx === q.ans;
+      const isLastQuestion = b.qIndex >= b.questions.length - 1;
+      const nextBtnText = isLastQuestion ? '🏁 สรุปผลการดวลบอสและรับดาว ➜' : 'ข้อถัดไป ➜';
 
       // Highlight options
       q.options.forEach((_, idx) => {
@@ -3697,21 +3912,31 @@
         const isCrit = Math.random() < stats.crit;
         const baseDmg = stats.atk + b.labAtkBonus + (b.combo - 1) * 5;
         const dmg = Math.round(baseDmg * (isCrit ? 1.5 : 1));
+        const prevBossHp = b.bossHp;
         b.bossHp = Math.max(0, b.bossHp - dmg);
+        if (dmg > prevBossHp) {
+          b.overkillDmg += (dmg - prevBossHp);
+        }
 
         soundFX.playBossHit();
         const bossEl = document.getElementById('boss-sprite-stage');
         if (bossEl) bossEl.classList.add('sprite-hit');
 
+        const overkillNote = (!isLastQuestion && b.bossHp <= 0)
+          ? `<div style="font-size:0.84rem; color:#fde047; margin-top:4px;">⚡ พลังชีวิตบอสหมดแล้ว! ตอบข้อที่เหลือให้ครบทุกข้อเพื่อคว้า ★★★ (3 ดาว)</div>`
+          : '';
+
         fb.innerHTML = `
           <div class="pixel-box" style="padding:12px; border-color:var(--emerald); background:rgba(16,185,129,0.12);">
-            <b style="color:var(--emerald);">⚔️ โจมตีบอส -${dmg} HP! ${isCrit ? '💥 CRITICAL HIT!' : ''} (Combo x${b.combo} | 🔥 สตรีคสะสม ${this.bossAnswerStreak} ข้อ)</b>
-            <div style="font-size:0.88rem; margin-top:4px;">💡 เฉลย: ${q.exp}</div>
-            <button class="px-btn px-btn-cyan px-btn-sm" style="margin-top:10px;" onclick="App.nextBattleStep()">ดำเนินการต่อ ➜</button>
+            <b style="color:var(--emerald);">⚔️ ${prevBossHp <= 0 ? 'OVERKILL โจมตีซ้ำ' : 'โจมตีบอส'} -${dmg} HP! ${isCrit ? '💥 CRITICAL HIT!' : ''} (Combo x${b.combo} | 🔥 สตรีคสะสม ${this.bossAnswerStreak} ข้อ)</b>
+            <div style="font-size:0.88rem; margin-top:4px;">💡 เฉลย: ${this.escHtml(q.exp)}</div>
+            ${overkillNote}
+            <button class="px-btn px-btn-cyan px-btn-sm" style="margin-top:10px;" onclick="App.nextBattleStep()">${nextBtnText}</button>
           </div>
         `;
       } else {
         b.combo = 0;
+        b.wrongCount += 1;
         this.saveBossStreak(0);
         let dmgTaken = Math.round(b.unit.boss.atk * (1 - stats.def));
         if (b.shieldActive) {
@@ -3727,11 +3952,16 @@
         const heroEl = document.getElementById('hero-sprite-stage');
         if (heroEl) heroEl.classList.add('sprite-hit');
 
+        const hpNote = (!isLastQuestion && this.state.hp <= 0)
+          ? `<div style="font-size:0.84rem; color:#fbbf24; margin-top:4px;">⚠️ HP เหลือ 0 แล้ว แต่ยังต้องตอบคำถามที่เหลือให้ครบทุกข้อเพื่อสรุปผลคะแนน!</div>`
+          : '';
+
         fb.innerHTML = `
           <div class="pixel-box" style="padding:12px; border-color:var(--crimson); background:rgba(239,68,68,0.12);">
             <b style="color:var(--crimson);">${selectedIdx === -1 ? '⏱️ หมดเวลา!' : '❌ ตอบผิด!'} ${dmgTaken === 0 ? '🛡️ โล่ Firewall ป้องกันดาเมจไว้ได้!' : `โดนบอสโจมตี -${dmgTaken} HP!`}</b>
-            <div style="font-size:0.88rem; margin-top:4px;">💡 เฉลย: ${q.exp}</div>
-            <button class="px-btn px-btn-amber px-btn-sm" style="margin-top:10px;" onclick="App.nextBattleStep()">สู้ต่อ ➜</button>
+            <div style="font-size:0.88rem; margin-top:4px;">💡 เฉลย: ${this.escHtml(q.exp)}</div>
+            ${hpNote}
+            <button class="px-btn px-btn-amber px-btn-sm" style="margin-top:10px;" onclick="App.nextBattleStep()">${nextBtnText}</button>
           </div>
         `;
       }
@@ -3742,7 +3972,7 @@
       const heroHpTxt = document.getElementById('battle-hero-hp-text');
       const comboPill = document.getElementById('battle-combo-pill');
       if (bossBar) bossBar.style.width = `${Math.max(0, Math.round((b.bossHp / b.bossMaxHp) * 100))}%`;
-      if (bossHpTxt) bossHpTxt.textContent = `${b.bossHp} / ${b.bossMaxHp} HP`;
+      if (bossHpTxt) bossHpTxt.textContent = `${b.bossHp} / ${b.bossMaxHp} HP${b.bossHp <= 0 ? ' (OVERKILL!)' : ''}`;
       if (heroBar) heroBar.style.width = `${Math.max(0, Math.round((this.state.hp / stats.maxHp) * 100))}%`;
       if (heroHpTxt) heroHpTxt.textContent = `${this.state.hp} / ${stats.maxHp} HP`;
       if (comboPill) comboPill.textContent = `🔥 COMBO x${b.combo}`;
@@ -3752,17 +3982,18 @@
     nextBattleStep() {
       const b = this.battle;
       if (!b) return;
-      if (this.state.hp <= 0) {
-        this.finishBattle(false);
-        return;
-      }
-      if (b.bossHp <= 0 || b.qIndex >= b.questions.length - 1) {
-        const won = b.bossHp <= 0 || b.correctCount >= Math.ceil(b.questions.length * 0.6);
+      // Always require answering every question in the unit before finishing
+      if (b.qIndex >= b.questions.length - 1) {
+        const totalQ = Math.max(1, b.questions.length);
+        const pct = Math.round((b.correctCount / totalQ) * 100);
+        const won = pct >= 50;
+        if (won) b.bossHp = 0;
         this.finishBattle(won);
         return;
       }
       b.qIndex += 1;
       b.answered = false;
+      b.eliminatedOptions = [];
       b.timeLeft = 25 + this.getPlayerStats().timeBonus;
       this.renderBattleUI();
       this.startBattleTimer();
@@ -3773,12 +4004,18 @@
       if (b) b.finished = true;
       this.stopBattleTimer();
       this.touchHpRegenTimestamp();
-      const totalQ = b.questions.length;
+      const totalQ = Math.max(1, b.questions.length);
+      const wrongCount = Math.max(0, totalQ - b.correctCount);
       const pct = Math.round((b.correctCount / totalQ) * 100);
-      const stars = won ? (pct >= 90 ? 3 : pct >= 70 ? 2 : 1) : 0;
+      // 3 stars = 100% (all questions correct), 2 stars = 70-99%, 1 star = 50-69%, 0 stars = <50%
+      const stars = won
+        ? (b.correctCount === totalQ ? 3 : pct >= 70 ? 2 : 1)
+        : 0;
+      const stats = this.getPlayerStats();
 
       if (won) {
         soundFX.playVictoryFanfare();
+        if (this.state.hp < 20) this.state.hp = Math.max(20, Math.round(stats.maxHp * 0.25));
         const prog = this.state.unitProgress[b.unit.id];
         const firstBossClear = !prog.bossCleared;
         prog.bossCleared = true;
@@ -3799,11 +4036,21 @@
         }
       } else {
         soundFX.playPlayerHurt();
-        const stats = this.getPlayerStats();
         this.state.hp = Math.max(20, Math.round(stats.maxHp * 0.25));
         this.saveState();
         this.renderHUD();
         this.toast('💚 HP จะฟื้นฟูอัตโนมัติ +5 ทุก 15 วินาที (หรือซื้อ Ping Potion ในร้านค้า)');
+      }
+
+      let starExplain = '';
+      if (stars === 3) {
+        starExplain = '🏆 ยอดเยี่ยม! ตอบถูกครบทุกข้อ 100% รับเต็ม ★★★ (3 ดาว)!';
+      } else if (stars === 2) {
+        starExplain = `⭐ ตอบผิด ${wrongCount} ข้อ จึงลดเหลือ ★★☆ (2 ดาว) — ตอบถูกครบทุกข้อ (${totalQ}/${totalQ}) เพื่อรับ 3 ดาว!`;
+      } else if (stars === 1) {
+        starExplain = `⭐ ตอบผิด ${wrongCount} ข้อ จึงลดเหลือ ★☆☆ (1 ดาว) — ตอบถูก 70% ขึ้นไปรับ 2 ดาว / ครบทุกข้อรับ 3 ดาว!`;
+      } else {
+        starExplain = `💡 ตอบถูกไม่ถึง 50% (ต้องตอบถูกอย่างน้อย ${Math.ceil(totalQ * 0.5)}/${totalQ} ข้อจึงจะปราบบอสผ่าน) ลองทบทวนคัมภีร์แล้วสู้ใหม่!`;
       }
 
       document.getElementById('stage-body-boss').innerHTML = `
@@ -3812,7 +4059,8 @@
             ${won ? '🎉 VICTORY! ปราบบอสสำเร็จ!' : '💀 DEFEAT! พ่ายแพ้ในการต่อสู้'}
           </h2>
           <div style="font-size:2rem; color:var(--amber); margin:10px 0;">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-          <p style="font-size:1.05rem;">ตอบถูก ${b.correctCount} / ${totalQ} ข้อ (${pct}%) | คอมโบสูงสุด x${b.maxCombo}</p>
+          <p style="font-size:1.05rem;">ตอบครบทุกข้อ: ถูก <b>${b.correctCount} / ${totalQ}</b> ข้อ (${pct}%) | คอมโบสูงสุด x${b.maxCombo}</p>
+          <p style="font-size:0.9rem; color:${stars === 3 ? 'var(--emerald)' : 'var(--cyan)'}; margin-top:8px;">${starExplain}</p>
           <div style="display:flex; justify-content:center; gap:12px; margin-top:18px; flex-wrap:wrap;">
             <button class="px-btn px-btn-cyan" onclick="App.showWorldMap()">🗺️ กลับแผนที่โลก</button>
             <button class="px-btn px-btn-amber" onclick="App.startBossBattle(${b.unit.id})">🔁 ท้าทายบอสอีกครั้ง</button>
@@ -3872,10 +4120,12 @@
         this.state.inventory[id] = (this.state.inventory[id] || 0) + 1;
       }
       this.unlockBadge('shopaholic');
+      this.checkBadges();
       soundFX.playCoin();
       this.toast(`🛒 ซื้อ ${item.name} สำเร็จ!`);
       this.saveState(true);
       this.renderHUD();
+      this.renderDashboard();
       this.renderShop();
     },
 
@@ -3886,11 +4136,15 @@
       GameData.UNITS.forEach((u) => {
         this.getUnitQuestions(u.id).forEach((q) => pool.push({ ...q, unitCode: u.code }));
       });
-      // Shuffle
-      pool.sort(() => Math.random() - 0.5);
+      // Unbiased Fisher-Yates shuffle
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
       this.arcade = { pool, idx: 0, hearts: 3, score: 0, streak: 0, viewingBoard: false };
       this.state.daily.arcadeRunsToday += 1;
       this.saveState();
+      this.renderDashboard();
       const boardBtn = document.getElementById('btn-arcade-board');
       if (boardBtn) boardBtn.textContent = '🏆 ตารางคะแนน';
       this.renderArcade();
@@ -3899,6 +4153,7 @@
 
     stopArcade() {
       this.arcade = null;
+      this.renderDashboard();
       this.closeModal('modal-arcade');
     },
 
@@ -3962,9 +4217,9 @@
                       </span>
                     </div>
                   </td>
-                  <td>${r.studentId}</td>
-                  <td>${r.name}</td>
-                  <td>${r.classRoom}</td>
+                  <td>${this.escHtml(r.studentId)}</td>
+                  <td>${this.escHtml(r.name)}${r.hasGrade4Badge ? ' <span class="grade4-pill" style="margin-left:4px;">🎓 เกรด4 แน่นอน</span>' : ''}</td>
+                  <td>${this.escHtml(r.classRoom)}</td>
                   <td><b style="color:var(--amber);">🏆 ${r.arcadeHighScore || 0}</b></td>
                 </tr>
               `;
@@ -3983,14 +4238,23 @@
           a.finished = true;
           const isRecord = a.score > this.state.arcadeHighScore;
           if (isRecord) this.state.arcadeHighScore = a.score;
+          const beforeBadges = this.state.badges.length;
+          this.checkBadges();
+          const badgeUnlocked = this.state.badges.length !== beforeBadges;
           const withinDailyRewardCap = (this.state.daily.arcadeRunsToday || 0) <= 3;
           const rewardXp = withinDailyRewardCap ? Math.min(80, Math.round(a.score / 10)) : 0;
           const rewardCoins = withinDailyRewardCap ? Math.min(40, Math.round(a.score / 18)) : 0;
           if (rewardXp > 0 || rewardCoins > 0) {
             this.addRewards(rewardXp, rewardCoins, `จบเกม Endless Arcade (${a.score} แต้ม)`);
           } else {
-            if (isRecord) this.saveState(true);
-            this.toast(`🕹️ จบเกมอาร์เคด (${a.score} แต้ม) — รับโบนัส XP/เหรียญครบ 3 รอบ/วันแล้ว ยังเล่นทำสถิติสูงสุดได้ต่อ!`);
+            if (isRecord || badgeUnlocked) {
+              this.saveState(true);
+              this.renderHUD();
+              this.renderDashboard();
+            }
+            this.toast(withinDailyRewardCap
+              ? `🕹️ จบเกมอาร์เคด (${a.score} แต้ม) — สะสมคะแนนให้มากขึ้นเพื่อรับ XP และเหรียญโบนัส!`
+              : `🕹️ จบเกมอาร์เคด (${a.score} แต้ม) — รับโบนัส XP/เหรียญครบ 3 รอบ/วันแล้ว ยังเล่นทำสถิติสูงสุดได้ต่อ!`);
           }
         }
         body.innerHTML = `
@@ -4015,10 +4279,10 @@
         </div>
         <div class="pixel-box" style="padding:16px;">
           <span class="unit-code" style="color:var(--violet);">${q.unitCode}</span>
-          <h4 style="margin-top:8px; font-size:1.05rem;">${q.q}</h4>
+          <h4 style="margin-top:8px; font-size:1.05rem;">${this.escHtml(q.q)}</h4>
           <div class="quiz-options-grid">
             ${q.options.map((opt, idx) => `
-              <button class="quiz-option-btn" onclick="App.answerArcade(${idx})">${['ก', 'ข', 'ค', 'ง'][idx]}. ${opt}</button>
+              <button class="quiz-option-btn" onclick="App.answerArcade(${idx})">${['ก', 'ข', 'ค', 'ง'][idx]}. ${this.escHtml(opt)}</button>
             `).join('')}
           </div>
           <div id="arcade-fb" style="margin-top:10px; font-size:0.88rem;"></div>
@@ -4132,6 +4396,7 @@
         xp: this.state.xp,
         unitsCleared: cleared,
         badgeCount: this.state.badges.length,
+        hasGrade4Badge: this.state.badges.includes('grade4_sure'),
         arcadeHighScore: this.state.arcadeHighScore || 0,
         updatedAt: todayKey()
       };
@@ -4182,9 +4447,9 @@
                       </span>
                     </div>
                   </td>
-                  <td>${r.studentId}</td>
-                  <td>${r.name}</td>
-                  <td>${r.classRoom}</td>
+                  <td>${this.escHtml(r.studentId)}</td>
+                  <td>${this.escHtml(r.name)}${r.hasGrade4Badge ? ' <span class="grade4-pill" style="margin-left:4px;">🎓 เกรด4 แน่นอน</span>' : ''}</td>
+                  <td>${this.escHtml(r.classRoom)}</td>
                   <td>LV.${r.level}</td>
                   <td><b>${r.xp}</b></td>
                   <td>${r.unitsCleared}/${GameData.UNITS.length}</td>
@@ -4205,7 +4470,15 @@
       const list = rawList.filter((r) => !this.isTeacherRow(r));
       const header = ['Rank', 'StudentID', 'Name', 'ClassRoom', 'Level', 'XP', 'UnitsCleared', 'Badges', 'UpdatedAt'];
       const rows = list.map((r, i) => [
-        i + 1, r.studentId, `"${r.name}"`, `"${r.classRoom}"`, r.level, r.xp, `${r.unitsCleared}/${GameData.UNITS.length}`, r.badgeCount, r.updatedAt
+        i + 1,
+        r.studentId,
+        `"${String(r.name || '').replace(/"/g, '""')}"`,
+        `"${String(r.classRoom || '').replace(/"/g, '""')}"`,
+        r.level,
+        r.xp,
+        `${r.unitsCleared}/${GameData.UNITS.length}`,
+        r.badgeCount,
+        r.updatedAt
       ].join(','));
       const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -4230,10 +4503,15 @@
         <h2>เกียรติบัตรและใบรายงานผลการเรียนรู้รายวิชาระบบเครือข่ายคอมพิวเตอร์</h2>
         <p>ขอมอบเกียรติบัตรฉบับนี้เพื่อแสดงว่า</p>
         <div style="font-size:1.5rem; font-weight:700; color:#1e3a8a; margin:8px 0;">
-          ${this.state.profile.name || 'ผู้เรียน'} (รหัส ${this.state.profile.studentId || '-'})
+          ${this.escHtml(this.state.profile.name || 'ผู้เรียน')} (รหัส ${this.escHtml(this.state.profile.studentId || '-')})
         </div>
-        <div>ระดับชั้น: <b>${this.state.profile.classRoom || '-'}</b> | อาชีพ: <b>${cls.thName}</b> | ยศ: <b>LV.${current.level} ${current.title}</b></div>
+        <div>ระดับชั้น: <b>${this.escHtml(this.state.profile.classRoom || '-')}</b> | อาชีพ: <b>${cls.thName}</b> | ยศ: <b>LV.${current.level} ${current.title}</b></div>
         <div style="margin-top:8px;">คะแนนประสบการณ์รวม: <b>${this.state.xp} XP</b> | ผ่านภารกิจ: <b>${cleared}/${GameData.UNITS.length} หน่วย</b> | เหรียญตรา: <b>${this.state.badges.length}/${GameData.BADGES.length}</b></div>
+        ${this.state.badges.includes('grade4_sure') ? `
+          <div style="display:inline-block; margin-top:10px; padding:6px 16px; background:#fef9c3; border:2px solid #ca8a04; color:#854d0e; font-weight:700; font-size:0.95rem;">
+            🎓 ได้รับเหรียญตราเกียรติยศพิเศษ: เกรด4 แน่นอน (รับรองโดยครูผู้สอน)
+          </div>
+        ` : ''}
 
         <table class="cert-table">
           <thead>
@@ -4323,11 +4601,11 @@
             <h4 style="color:var(--amber); margin-bottom:6px;">🔐 สถานะสิทธิ์บัญชี (Role &amp; Custom Claim)</h4>
             <div style="font-size:0.88rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div>
-                บัญชี: <b>${this.state.profile.studentId || 'ยังไม่เข้าสู่ระบบ'}</b> |
+                บัญชี: <b>${this.escHtml(this.state.profile.studentId || 'ยังไม่เข้าสู่ระบบ')}</b> |
                 สิทธิ์: <b style="color:${this.isTeacher ? 'var(--emerald)' : 'var(--cyan)'};">
                   ${this.isTeacher ? '👑 ครูผู้สอน (Custom Claim: teacher=true)' : (isCloud ? '🎓 นักเรียนทั่วไป (ไม่สามารถแก้ไขข้อสอบหรือรีเซ็ตคะแนน)' : '💾 โหมดเครื่องท้องถิ่น')}
                 </b>
-                ${this.currentUid ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">UID: <code>${this.currentUid}</code></div>` : ''}
+                ${this.currentUid ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">UID: <code>${this.escHtml(this.currentUid)}</code></div>` : ''}
               </div>
               ${isCloud && this.currentUid ? `<button class="px-btn px-btn-sm" onclick="App.refreshTeacherClaimUI()">🔄 รีเฟรชสิทธิ์ครู</button>` : ''}
             </div>
@@ -4355,7 +4633,7 @@
                   ${[...new Set([
                     ...(this.teacherSkillSubmissions || []).map((s) => s.classRoom),
                     ...(this.teacherStudentsList || []).map((s) => s.classRoom)
-                  ].filter(Boolean))].sort().map((rm) => `<option value="${rm}" ${this.teacherSkillFilterRoom === rm ? 'selected' : ''}>${rm}</option>`).join('')}
+                  ].filter(Boolean))].sort().map((rm) => `<option value="${this.escHtml(rm)}" ${this.teacherSkillFilterRoom === rm ? 'selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
                 </select>
                 <select id="teacher-skill-unit" class="px-select" onchange="App.filterTeacherSkills()">
                   <option value="all" ${this.teacherSkillFilterUnit === 'all' ? 'selected' : ''}>ทุกบทเรียน</option>
@@ -4396,25 +4674,33 @@
 
           <div class="pixel-box pixel-box-gold" style="padding:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="color:var(--amber); margin:0;">👥 จัดการบัญชีนักเรียน / รีเซ็ตรหัสผ่าน / EXP / เหรียญ</h4>
+              <h4 style="color:var(--amber); margin:0;">👥 จัดการบัญชีนักเรียน, มอบเหรียญ "🎓 เกรด4 แน่นอน", รีเซ็ตรหัสผ่าน และล้างสถิติ</h4>
               ${canManageQuestions ? `
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามรายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
-                  <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetAllStudentsUI('coins')" title="รีเซ็ตเหรียญ BitCoins นักศึกษาทั้งหมด (ตามรายการที่กรอง ไม่รวมบัญชีครู)">🪙 รีเซ็ตเหรียญทั้งหมด</button>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <span id="teacher-grade4-counter" class="grade4-pill">🎓 เกรด4 แน่นอน: 0 คน</span>
+                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
+                  <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetAllStudentsUI('coins')" title="รีเซ็ตเหรียญ BitCoins นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🪙 รีเซ็ตเหรียญทั้งหมด</button>
+                  <button id="btn-reset-all-full" class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetAllStudentsUI('full')" title="ล้างสถิติทุกอย่างของนักศึกษาทั้งห้อง/ตามที่กรอง (XP, เลเวล, เหรียญ, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ — ไม่รวมบัญชีครู)">🧹 ล้างสถิติทุกอย่าง (ทุกห้อง)</button>
                   <button class="px-btn px-btn-sm" onclick="App.reloadTeacherStudentsUI()">🔄 โหลดรายชื่อใหม่</button>
                 </div>
               ` : ''}
             </div>
             ${!canManageQuestions ? `
               <div class="teacher-lock-box">
-                🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูรายชื่อและรีเซ็ต EXP นักเรียนรายบุคคลได้
+                🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูรายชื่อ มอบเหรียญตรา "เกรด4 แน่นอน" และล้างสถิตินักเรียนได้
               </div>
             ` : `
               <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
-                กด <b>🔄 รีเซ็ต EXP ทั้งหมด</b> หรือ <b>🪙 รีเซ็ตเหรียญทั้งหมด</b> เพื่อล้างค่าให้นักเรียนทุกคนพร้อมกัน (หากพิมพ์ชื่อห้องในช่องค้นหา จะรีเซ็ตเฉพาะห้องนั้น และจะข้ามบัญชีครูโดยอัตโนมัติ) หรือจัดการรายบุคคลในตารางด้านล่าง: กด <b>🔑 รีเซ็ตรหัส</b> เพื่อตั้งรหัสผ่านใหม่โดยคงข้อมูล EXP และใบงานเดิมไว้ครบ หรือกด <b>🗑️ ลบลงทะเบียน</b> เพื่อลบข้อมูลและเปิดให้นักเรียนลงทะเบียนใหม่ด้วยรหัสนักศึกษาเดิมได้ทันที
+                กด <b>🎓 +เกรด4 แน่นอน</b> เพื่อมอบเหรียญตราพิเศษ • เลือกห้องเรียนด้านล่างแล้วกด <b>🧹 ล้างสถิติทุกอย่าง</b> เพื่อล้างสถิติทั้งห้อง หรือจัดการรายบุคคลในตาราง: กด <b>🔑 รีเซ็ตรหัส</b> เพื่อตั้งรหัสผ่านใหม่โดยคงข้อมูล EXP และใบงานเดิมไว้ครบ, กด <b>🧹 ล้างสถิติ</b> เพื่อล้างคะแนน หรือกด <b>🗑️ ลบลงทะเบียน</b> เพื่อลบข้อมูลและเปิดให้นักเรียนลงทะเบียนใหม่ด้วยรหัสเดิมได้ทันที (ข้ามบัญชีครูอัตโนมัติ)
               </p>
-              <input id="teacher-student-search" class="px-input" style="margin-bottom:10px;" value="${this.teacherStudentFilter || ''}" placeholder="🔍 ค้นหาด้วย รหัสนักศึกษา, ชื่อ หรือ ห้อง..." oninput="App.filterTeacherStudents(this.value)" />
-              <div id="teacher-students-table-wrap" style="max-height:240px; overflow:auto;"></div>
+              <div style="display:grid; grid-template-columns:1fr 140px; gap:8px; margin-bottom:10px;">
+                <input id="teacher-student-search" class="px-input" value="${this.teacherStudentFilter || ''}" placeholder="🔍 ค้นหาด้วย รหัสนักศึกษา, ชื่อ หรือ ห้อง..." oninput="App.filterTeacherStudents(this.value)" />
+                <select id="teacher-student-room" class="px-select" onchange="App.filterTeacherStudentsRoom(this.value)">
+                  <option value="all" ${this.teacherStudentRoomFilter === 'all' ? 'selected' : ''}>ทุกห้อง</option>
+                  ${[...new Set((this.teacherStudentsList || []).map((s) => s.classRoom).filter(Boolean))].sort().map((rm) => `<option value="${this.escHtml(rm)}" ${this.teacherStudentRoomFilter === rm ? 'selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
+                </select>
+              </div>
+              <div id="teacher-students-table-wrap" style="max-height:280px; overflow:auto;"></div>
             `}
           </div>
 
@@ -4473,9 +4759,9 @@
                 <div style="font-size:0.85rem; color:var(--cyan); font-weight:700; margin-bottom:6px;">📋 รายการข้อสอบพิเศษปัจจุบัน:</div>
                 <div style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto;">
                   ${customList.map((item, idx) => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0b1224; border:1px solid #334155; padding:6px 8px; font-size:0.82rem;">
-                      <span><b>[U${item.unitId}]</b> ${item.q}</span>
-                      ${canManageQuestions ? `<button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteTeacherQuestion('${item.id || ''}', ${idx})">🗑️</button>` : ''}
+                    <div class="custom-q-row" style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0b1224; border:1px solid #334155; padding:6px 8px; font-size:0.82rem;">
+                      <span><b>[U${item.unitId}]</b> ${this.escHtml(item.q)}</span>
+                      ${canManageQuestions ? `<button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteTeacherQuestion('${this.escHtml(item.id || '')}', ${idx})">🗑️</button>` : ''}
                     </div>
                   `).join('')}
                 </div>
@@ -4556,14 +4842,14 @@
               const graded = s.status === 'graded' && s.teacherScore >= 0;
               return `
                 <tr>
-                  <td><code>${s.studentId}</code></td>
-                  <td>${s.name}</td>
-                  <td>${s.classRoom}</td>
+                  <td><code>${this.escHtml(s.studentId)}</code></td>
+                  <td>${this.escHtml(s.name)}</td>
+                  <td>${this.escHtml(s.classRoom)}</td>
                   <td><b>U${s.unitId}</b></td>
                   <td><span style="color:var(--cyan);">${auto10}/10 (${s.autoScore || 0}%)</span></td>
                   <td><b>${graded ? `${s.teacherScore}/10` : '-'}</b></td>
                   <td>${graded ? '<span style="color:#4ade80;">✔ ตรวจแล้ว</span>' : '<span style="color:#facc15;">⏳ รอตรวจ</span>'}</td>
-                  <td><button class="px-btn px-btn-cyan px-btn-sm" onclick="App.openTeacherSkillGrader('${s.id}')">📝 ตรวจงาน</button></td>
+                  <td><button class="px-btn px-btn-cyan px-btn-sm" onclick="App.openTeacherSkillGrader('${this.escHtml(s.id)}')">📝 ตรวจงาน</button></td>
                 </tr>
               `;
             }).join('')}
@@ -4601,7 +4887,7 @@
 
           <div style="max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
             ${ex.writtenSections.map((sec) => `
-              <div style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
+              <div class="grader-ans-card" style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
                 <b style="color:var(--cyan);">${sec.no}. ${sec.prompt}</b>
                 ${sec.items.map((it) => {
                   const ir = evalRes.itemResults[it.id] || { matched: false };
@@ -4615,7 +4901,7 @@
               </div>
             `).join('')}
             ${ex.connectorPart ? `
-              <div style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
+              <div class="grader-ans-card" style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
                 <b style="color:var(--amber);">ตอนที่ 2 (รูปภาพหัวต่อ 6 ข้อ): ถูก ${evalRes.part2Correct}/${evalRes.part2Total}</b>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:6px; margin-top:6px;">
                   ${ex.connectorPart.rows.map((row) => {
@@ -4628,7 +4914,7 @@
               </div>
             ` : ''}
             ${Array.isArray(ex.matchingParts) ? ex.matchingParts.map((mp) => `
-              <div style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
+              <div class="grader-ans-card" style="padding:8px 10px; background:#0f172a; border:1px solid #334155; font-size:0.82rem;">
                 <b style="color:var(--amber);">${mp.title}</b>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:6px; margin-top:6px;">
                   ${mp.rows.map((row) => {
@@ -4766,11 +5052,39 @@
       this.renderTeacherStudentsTable();
     },
 
+    filterTeacherStudentsRoom(room) {
+      this.teacherStudentRoomFilter = room || 'all';
+      this.renderTeacherStudentsTable();
+    },
+
+    studentHasBadge(studentDoc, badgeId) {
+      return Boolean(studentDoc && studentDoc.state && Array.isArray(studentDoc.state.badges) && studentDoc.state.badges.includes(badgeId));
+    },
+
     renderTeacherStudentsTable() {
       const wrap = document.getElementById('teacher-students-table-wrap');
       if (!wrap) return;
+      const allList = this.teacherStudentsList || [];
+      const grade4Count = allList.filter((s) => this.studentHasBadge(s, 'grade4_sure')).length;
+      const counterEl = document.getElementById('teacher-grade4-counter');
+      if (counterEl) {
+        counterEl.textContent = `🎓 เกรด4 แน่นอน: ${grade4Count} / ${allList.length} คน`;
+      }
+
       const q = (this.teacherStudentFilter || '').trim().toLowerCase();
-      const filtered = (this.teacherStudentsList || []).filter((s) => {
+      const rFilter = this.teacherStudentRoomFilter || 'all';
+      const resetAllFullBtn = document.getElementById('btn-reset-all-full');
+      if (resetAllFullBtn) {
+        if (rFilter !== 'all') {
+          resetAllFullBtn.textContent = `🧹 ล้างสถิติทุกอย่าง (${rFilter})`;
+        } else if (q) {
+          resetAllFullBtn.textContent = '🧹 ล้างสถิติทุกอย่าง (ตามที่ค้นหา)';
+        } else {
+          resetAllFullBtn.textContent = '🧹 ล้างสถิติทุกอย่าง (ทุกห้อง)';
+        }
+      }
+      const filtered = allList.filter((s) => {
+        if (rFilter !== 'all' && String(s.classRoom || '') !== String(rFilter)) return false;
         if (!q) return true;
         return String(s.studentId || '').toLowerCase().includes(q)
           || String(s.name || '').toLowerCase().includes(q)
@@ -4790,28 +5104,37 @@
               <th>ชื่อ-นามสกุล</th>
               <th>ห้อง</th>
               <th>LV / XP / เหรียญ</th>
+              <th>เหรียญตรา</th>
               <th>จัดการ</th>
             </tr>
           </thead>
           <tbody>
             ${filtered.map((s) => {
               const coins = (s.state && typeof s.state.coins === 'number') ? s.state.coins : 0;
+              const hasG4 = this.studentHasBadge(s, 'grade4_sure');
+              const safeUid = this.escHtml(s.uid);
+              const safeSid = this.escHtml(s.studentId);
               return `
               <tr>
-                <td><code>${s.studentId}</code></td>
-                <td>${s.name}</td>
-                <td>${s.classRoom}</td>
+                <td><code>${safeSid}</code></td>
+                <td>${this.escHtml(s.name)}</td>
+                <td>${this.escHtml(s.classRoom)}</td>
                 <td><b>LV.${s.level || 1}</b> (${s.xp || 0} XP) • <span style="color:var(--amber);">🪙 ${coins}</span></td>
                 <td style="white-space:nowrap;">
-                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
-                  <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
-                  <button class="px-btn px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'full')" title="รีเซ็ต EXP + เหรียญ + หน่วย + เหรียญตราทั้งหมด">🧹 ทั้งหมด</button>
-                  ${(s.state && Array.isArray(s.state.badges) && s.state.badges.includes('grade4_sure'))
-                    ? `<button class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleGrade4BadgeUI('${s.uid}', false)" title="เพิกถอนเหรียญตรา เกรด 4 แน่นอน">🎓 ✔ เกรด 4</button>`
-                    : `<button class="px-btn px-btn-sm" onclick="App.toggleGrade4BadgeUI('${s.uid}', true)" title="มอบเหรียญตรา เกรด 4 แน่นอน">🎓 มอบเกรด 4</button>`}
+                  🏅 ${s.badgeCount || 0}/${GameData.BADGES.length}
+                  ${hasG4 ? '<div style="margin-top:3px;"><span class="grade4-pill">🎓 เกรด4 แน่นอน</span></div>' : ''}
+                </td>
+                <td style="white-space:nowrap;">
+                  ${hasG4
+                    ? `<button class="px-btn px-btn-violet px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', false)" title="คลิกเพื่อถอนเหรียญตรา เกรด4 แน่นอน">🎓 ถอนเกรด4</button>`
+                    : `<button class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', true)" title="มอบเหรียญตรา เกรด4 แน่นอน ให้นักศึกษาคนนี้">🎓 +เกรด4 แน่นอน</button>`
+                  }
+                  <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
+                  <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
+                  <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'full')" title="ล้างสถิติทุกอย่างของนักศึกษาคนนี้ (XP, เลเวล, เหรียญ 0, อุปกรณ์, ด่าน 1-10, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ)">🧹 ล้างสถิติ</button>
                   ${s.uid !== this.currentUid ? `
-                    <button class="px-btn px-btn-violet px-btn-sm" onclick="App.resetStudentPasswordUI('${s.uid}')" title="ตั้งรหัสผ่านใหม่ให้นักเรียน (คงข้อมูล EXP และใบงานเดิมไว้ครบ)">🔑 รีเซ็ตรหัส</button>
-                    <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRegistrationUI('${s.uid}')" title="ลบการลงทะเบียนและข้อมูลนักเรียน เพื่อให้ลงทะเบียนใหม่ด้วยรหัสเดิมได้">🗑️ ลบลงทะเบียน</button>
+                    <button class="px-btn px-btn-violet px-btn-sm" onclick="App.resetStudentPasswordUI('${safeUid}')" title="ตั้งรหัสผ่านใหม่ให้นักเรียน (คงข้อมูล EXP และใบงานเดิมไว้ครบ)">🔑 รีเซ็ตรหัส</button>
+                    <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRegistrationUI('${safeUid}')" title="ลบการลงทะเบียนและข้อมูลนักเรียน เพื่อให้ลงทะเบียนใหม่ด้วยรหัสเดิมได้">🗑️ ลบลงทะเบียน</button>
                   ` : ''}
                 </td>
               </tr>
@@ -4820,6 +5143,74 @@
           </tbody>
         </table>
       `;
+    },
+
+    syncLocalLeaderboardAfterTeacherEdit(updatedDocs = [], deletedStudentId = null) {
+      try {
+        let list = this.getLeaderboardData();
+        if (deletedStudentId) {
+          const delLower = String(deletedStudentId).toLowerCase();
+          list = list.filter((x) => String(x.studentId || '').toLowerCase() !== delLower);
+        }
+        (Array.isArray(updatedDocs) ? updatedDocs : []).forEach((doc) => {
+          if (!doc || !doc.studentId) return;
+          const sidLower = String(doc.studentId).toLowerCase();
+          const idx = list.findIndex((x) => String(x.studentId || '').toLowerCase() === sidLower);
+          if (idx >= 0) {
+            const badgesArr = (doc.state && Array.isArray(doc.state.badges)) ? doc.state.badges : [];
+            list[idx] = {
+              ...list[idx],
+              name: doc.name || list[idx].name,
+              studentId: doc.studentId,
+              classRoom: doc.classRoom || list[idx].classRoom,
+              heroClass: doc.heroClass || list[idx].heroClass,
+              level: doc.level || 1,
+              xp: doc.xp || 0,
+              unitsCleared: doc.unitsCleared || 0,
+              badgeCount: typeof doc.badgeCount === 'number' ? doc.badgeCount : badgesArr.length,
+              hasGrade4Badge: badgesArr.includes('grade4_sure'),
+              arcadeHighScore: doc.arcadeHighScore || 0,
+              updatedAt: doc.updatedAt || todayKey()
+            };
+          }
+        });
+        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
+      } catch (e) { /* ignore */ }
+    },
+
+    async toggleStudentGrade4BadgeUI(uid, grant) {
+      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
+      if (!target) return;
+      const shouldGrant = Boolean(grant);
+      const confirmMsg = shouldGrant
+        ? `ยืนยันมอบเหรียญตรา "🎓 เกรด4 แน่นอน" ให้กับ "${target.name}" (${target.studentId}) หรือไม่?`
+        : `ยืนยันถอนเหรียญตรา "🎓 เกรด4 แน่นอน" ออกจาก "${target.name}" (${target.studentId}) หรือไม่?`;
+      if (!confirm(confirmMsg)) return;
+
+      const res = await FirebaseService.setStudentBadge(target, 'grade4_sure', shouldGrant, createDefaultState());
+      if (!res.ok) {
+        soundFX.playPlayerHurt();
+        alert(res.error || 'ไม่สามารถอัปเดตเหรียญตราได้');
+        return;
+      }
+
+      const idx = this.teacherStudentsList.findIndex((s) => s.uid === uid);
+      if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
+      this.syncLocalLeaderboardAfterTeacherEdit([res.updatedDoc]);
+      if (uid === this.currentUid) {
+        this.applyLoadedState(res.updatedDoc.state, res.updatedDoc.studentId);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
+        this.renderHUD();
+        this.renderDashboard();
+      }
+      this.renderTeacherStudentsTable();
+      if (shouldGrant) {
+        soundFX.playLevelUp();
+        this.toast(`🎓 มอบเหรียญตรา "เกรด4 แน่นอน" ให้ ${target.name} (${target.studentId}) เรียบร้อย!`);
+      } else {
+        soundFX.playSelect();
+        this.toast(`↩️ ถอนเหรียญตรา "เกรด4 แน่นอน" จาก ${target.name} (${target.studentId}) แล้ว`);
+      }
     },
 
     async reloadTeacherStudentsUI() {
@@ -4836,7 +5227,7 @@
       if (!target) return;
       const curCoins = (target.state && typeof target.state.coins === 'number') ? target.state.coins : 0;
       const label = mode === 'full'
-        ? `รีเซ็ตข้อมูลการเล่นทั้งหมด (EXP, เหรียญ, ด่านที่ผ่าน, เหรียญตรา) ของ "${target.name}" (${target.studentId})?\n(ชื่อและห้องเรียนจะยังคงอยู่)`
+        ? `⚠️ ยืนยันล้างสถิติทุกอย่างของ "${target.name}" (${target.studentId})?\n\nจะถูกล้างทั้งหมด:\n• XP เป็น 0 และเลเวลกลับเป็น LV.1\n• เหรียญ BitCoins เป็น 0 🪙 และอุปกรณ์สวมใส่ทั้งหมด\n• ความคืบหน้า Lab / Boss / ดาว ทั้ง 10 หน่วย\n• เหรียญตราทั้งหมด (0/${GameData.BADGES.length}) รวมถึงเกรด4 แน่นอน\n• สถิติ Arcade และใบงานแบบฝึกทักษะที่ส่งไว้ทั้งหมด\n\n(บัญชีเข้าสู่ระบบ ชื่อ-นามสกุล และห้องเรียนจะยังคงอยู่)`
         : (mode === 'coins'
           ? `รีเซ็ตเหรียญ BitCoins ของ "${target.name}" (${target.studentId}) จาก ${curCoins} 🪙 ให้กลับเป็น 0 🪙 หรือไม่?`
           : `รีเซ็ต EXP ของ "${target.name}" (${target.studentId}) จาก ${target.xp || 0} XP ให้กลับเป็น 0 XP (LV.1) หรือไม่?`);
@@ -4851,6 +5242,16 @@
 
       const idx = this.teacherStudentsList.findIndex((s) => s.uid === uid);
       if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
+      this.syncLocalLeaderboardAfterTeacherEdit([res.updatedDoc]);
+      if (mode === 'full') {
+        this.teacherSkillSubmissions = (this.teacherSkillSubmissions || []).filter((sub) => sub.uid !== uid);
+        if (this.activeGradingDocId && String(this.activeGradingDocId).startsWith(`${uid}_u`)) {
+          this.activeGradingDocId = null;
+          const graderBox = document.getElementById('teacher-skill-grader');
+          if (graderBox) graderBox.classList.add('hidden');
+        }
+        this.renderTeacherSkillsTable();
+      }
       if (uid === this.currentUid) {
         this.applyLoadedState(res.updatedDoc.state, res.updatedDoc.studentId);
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
@@ -4860,39 +5261,19 @@
       this.renderTeacherStudentsTable();
       soundFX.playPowerUp();
       this.toast(mode === 'full'
-        ? `🧹 รีเซ็ตข้อมูลทั้งหมดของ ${target.name} (${target.studentId}) เรียบร้อย!`
+        ? `🧹 ล้างสถิติทุกอย่างของ ${target.name} (${target.studentId}) เรียบร้อย!`
         : (mode === 'coins'
           ? `🪙 รีเซ็ตเหรียญของ ${target.name} (${target.studentId}) เป็น 0 🪙 เรียบร้อย!`
           : `🔄 รีเซ็ต EXP ของ ${target.name} (${target.studentId}) เป็น 0 XP (LV.1) เรียบร้อย!`));
     },
 
-    async toggleGrade4BadgeUI(uid, grant) {
-      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
-      if (!target) return;
-      const msg = grant
-        ? `มอบเหรียญตรา "🎓 เกรด 4 แน่นอน" ให้ ${target.name} (${target.studentId}) หรือไม่?`
-        : `เพิกถอนเหรียญตรา "🎓 เกรด 4 แน่นอน" ของ ${target.name} (${target.studentId}) หรือไม่?`;
-      if (!confirm(msg)) return;
-      const res = await FirebaseService.setStudentBadge(target, 'grade4_sure', grant);
-      if (!res.ok) {
-        soundFX.playPlayerHurt();
-        alert(res.error || 'ไม่สามารถบันทึกเหรียญตราได้');
-        return;
-      }
-      const idx = this.teacherStudentsList.findIndex((s) => s.uid === uid);
-      if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
-      this.renderTeacherStudentsTable();
-      soundFX.playPowerUp();
-      this.toast(grant
-        ? `🎓 มอบเหรียญ "เกรด 4 แน่นอน" ให้ ${target.name} เรียบร้อย!`
-        : `↩️ เพิกถอนเหรียญ "เกรด 4 แน่นอน" ของ ${target.name} แล้ว`);
-    },
-
     async resetAllStudentsUI(mode = 'exp') {
       const q = (this.teacherStudentFilter || '').trim().toLowerCase();
+      const rFilter = this.teacherStudentRoomFilter || 'all';
       const targets = (this.teacherStudentsList || []).filter((s) => {
-        // Always skip current teacher account & known teacher ID to prevent accidental self-wipe
-        if (s.uid === this.currentUid || String(s.studentId || '').toLowerCase() === 'watdafak') return false;
+        // Always skip current teacher account & known teacher IDs to prevent accidental self-wipe
+        if (s.uid === this.currentUid || this.isTeacherRow(s)) return false;
+        if (rFilter !== 'all' && String(s.classRoom || '') !== String(rFilter)) return false;
         if (!q) return true;
         return String(s.studentId || '').toLowerCase().includes(q)
           || String(s.name || '').toLowerCase().includes(q)
@@ -4900,30 +5281,44 @@
       });
 
       if (targets.length === 0) {
-        alert('ไม่พบรายชื่อนักศึกษาที่จะรีเซ็ต (ระบบข้ามบัญชีครูโดยอัตโนมัติ)');
+        alert('ไม่พบรายชื่อนักศึกษาที่จะล้างข้อมูล (ระบบข้ามบัญชีครูโดยอัตโนมัติ)');
         return;
       }
 
-      const scopeText = q ? `ที่ตรงกับคำค้นหา "${this.teacherStudentFilter.trim()}"` : 'ทั้งหมดในระบบ';
-      const actionText = mode === 'coins'
-        ? 'รีเซ็ตเหรียญ BitCoins เป็น 0 🪙'
-        : 'รีเซ็ต EXP เป็น 0 XP (LV.1)';
+      const scopeParts = [];
+      if (rFilter !== 'all') scopeParts.push(`ห้อง "${rFilter}"`);
+      if (q) scopeParts.push(`ที่ตรงกับคำค้นหา "${this.teacherStudentFilter.trim()}"`);
+      const scopeText = scopeParts.length > 0 ? scopeParts.join(' ') : 'ทั้งหมดทุกห้องในระบบ';
+      const actionText = mode === 'full'
+        ? 'ล้างสถิติทุกอย่าง (XP/LV.1, เหรียญ 0, อุปกรณ์, ด่าน 1-10, เหรียญตราทั้งหมด, สถิติ Arcade และใบงานแบบฝึกทักษะ)'
+        : (mode === 'coins'
+          ? 'รีเซ็ตเหรียญ BitCoins เป็น 0 🪙'
+          : 'รีเซ็ต EXP เป็น 0 XP (LV.1)');
 
-      if (!confirm(`⚠️ ยืนยันการ${actionText}\nสำหรับนักศึกษา${scopeText} จำนวน ${targets.length} คน หรือไม่?\n(ไม่รวมบัญชีครูผู้สอน)`)) {
+      if (!confirm(`⚠️ ยืนยันการ${actionText}\nสำหรับนักศึกษา${scopeText} จำนวน ${targets.length} คน หรือไม่?\n(บัญชีเข้าสู่ระบบและชื่อ-ห้องจะยังคงอยู่ และข้ามบัญชีครูผู้สอนอัตโนมัติ)`)) {
         return;
       }
       if (!confirm(`⚠️ ยืนยันครั้งที่ 2: การ${actionText} ให้ทั้ง ${targets.length} คน ไม่สามารถย้อนกลับได้ กด "ตกลง" เพื่อดำเนินการ`)) {
         return;
       }
 
-      this.toast(`⏳ กำลัง${actionText} ให้นักศึกษา ${targets.length} คน...`);
+      this.toast(`⏳ กำลัง${mode === 'full' ? 'ล้างสถิติทุกอย่าง' : actionText} ให้นักศึกษา ${targets.length} คน...`);
       const res = await FirebaseService.resetAllStudentsProgress(targets, mode, () => createDefaultState());
       this.teacherStudentsList = (this.teacherStudentsList || []).map((s) => res.updatedMap[s.uid] || s);
+      this.syncLocalLeaderboardAfterTeacherEdit(Object.values(res.updatedMap || {}));
+      if (mode === 'full') {
+        const wipedUids = new Set(Object.keys(res.updatedMap || {}));
+        this.teacherSkillSubmissions = (this.teacherSkillSubmissions || []).filter((sub) => !wipedUids.has(sub.uid));
+        const graderBox = document.getElementById('teacher-skill-grader');
+        if (graderBox) graderBox.classList.add('hidden');
+        this.activeGradingDocId = null;
+        this.renderTeacherSkillsTable();
+      }
       this.renderTeacherStudentsTable();
 
       if (res.failCount === 0) {
         soundFX.playPowerUp();
-        this.toast(`✅ ${actionText} เรียบร้อยแล้ว ${res.successCount}/${targets.length} คน!`);
+        this.toast(`✅ ${mode === 'full' ? 'ล้างสถิติทุกอย่าง' : actionText} เรียบร้อยแล้ว ${res.successCount}/${targets.length} คน!`);
       } else {
         soundFX.playPlayerHurt();
         alert(`ดำเนินการสำเร็จ ${res.successCount} คน, ไม่สำเร็จ ${res.failCount} คน กรุณากดโหลดรายชื่อใหม่แล้วลองอีกครั้ง`);
@@ -4966,6 +5361,7 @@
       const updatedDoc = res.updatedDoc || { ...target, uid: res.newUid || target.uid };
       const idx = (this.teacherStudentsList || []).findIndex((s) => s.uid === uid);
       if (idx >= 0) this.teacherStudentsList[idx] = updatedDoc;
+      this.syncLocalLeaderboardAfterTeacherEdit([updatedDoc]);
       this.renderTeacherStudentsTable();
 
       if (global.FirebaseService && Array.isArray(this.teacherSkillSubmissions)) {
@@ -5016,6 +5412,7 @@
       }
 
       this.teacherStudentsList = (this.teacherStudentsList || []).filter((s) => s.uid !== uid);
+      this.syncLocalLeaderboardAfterTeacherEdit([], target.studentId);
       if (Array.isArray(this.teacherSkillSubmissions)) {
         this.teacherSkillSubmissions = this.teacherSkillSubmissions.filter(
           (sub) => sub.uid !== uid && !String(sub.id || '').startsWith(`${uid}_`)
@@ -5040,10 +5437,14 @@
       if (!global.FirebaseService) return;
       const ok = await FirebaseService.refreshTeacherClaim();
       this.isTeacher = ok;
+      if (ok) {
+        this.ensureTeacherDefaultProfile(this.state.profile.studentId);
+      }
       this.renderHUD();
+      this.renderDashboard();
       if (ok) {
         soundFX.playPowerUp();
-        this.toast('👑 ยืนยันสิทธิ์ครูผู้สอน (teacher: true) สำเร็จ!');
+        this.toast('👑 ยืนยันสิทธิ์ครูผู้สอน (teacher: true) สำเร็จ! ปลดล็อกเลเวลและเหรียญตราทั้งหมดแล้ว');
       } else {
         soundFX.playSelect();
         this.toast('ℹ️ บัญชีนี้ยังไม่มีสิทธิ์ teacher: true');

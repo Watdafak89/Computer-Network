@@ -446,7 +446,7 @@
       this.saveLocalAccounts(accounts);
       localStorage.setItem(LOCAL_SESSION_KEY, key);
       try { sessionStorage.setItem('netquest_tab_authed_v1', '1'); } catch (e) { /* ignore */ }
-      return { ok: true, uid, studentId: cleanId, isTeacher: false, state: stateToSave };
+      return { ok: true, uid, studentId: cleanId, isTeacher: key.startsWith('teacher'), state: stateToSave };
     },
 
     async loginStudent({ studentId, password }) {
@@ -645,6 +645,7 @@
           snap.forEach((doc) => {
             const d = doc.data();
             if (d && d.studentId) {
+              const badgesArr = (d.state && Array.isArray(d.state.badges)) ? d.state.badges : [];
               list.push({
                 name: d.name || d.studentId,
                 studentId: d.studentId,
@@ -654,6 +655,7 @@
                 xp: d.xp || 0,
                 unitsCleared: d.unitsCleared || 0,
                 badgeCount: d.badgeCount || 0,
+                hasGrade4Badge: badgesArr.includes('grade4_sure'),
                 arcadeHighScore: d.arcadeHighScore || 0,
                 updatedAt: d.updatedAt || ''
               });
@@ -673,7 +675,11 @@
       const accounts = this.getLocalAccounts();
       Object.values(accounts).forEach((acc) => {
         if (acc && acc.summary && acc.summary.studentId) {
-          map.set(String(acc.summary.studentId).toLowerCase(), acc.summary);
+          const badgesArr = (acc.state && Array.isArray(acc.state.badges)) ? acc.state.badges : [];
+          map.set(String(acc.summary.studentId).toLowerCase(), {
+            ...acc.summary,
+            hasGrade4Badge: badgesArr.includes('grade4_sure')
+          });
         }
       });
       return Array.from(map.values()).sort((a, b) => (b.xp || 0) - (a.xp || 0));
@@ -826,7 +832,11 @@
         updatedState = {
           ...freshDefaultState,
           profile: preservedProfile,
-          badges: ['first_login']
+          xp: 0,
+          coins: 0,
+          equipment: [],
+          badges: [],
+          arcadeHighScore: 0
         };
         updatedSummary = {
           studentId: preservedProfile.studentId,
@@ -836,7 +846,7 @@
           level: 1,
           xp: 0,
           unitsCleared: 0,
-          badgeCount: 1,
+          badgeCount: 0,
           arcadeHighScore: 0,
           updatedAt: new Date().toISOString().slice(0, 10)
         };
@@ -899,7 +909,16 @@
             state: updatedState,
             updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
-          localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+          try {
+            localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+          } catch (e) { /* ignore */ }
+          if (mode === 'full') {
+            try { await this.deleteStudentSkillSubmissions(uid); } catch (e) { /* non-fatal */ }
+            try {
+              localStorage.removeItem(`netquest_boss_streak_${uid}`);
+              if (preservedProfile.studentId) localStorage.removeItem(`netquest_boss_streak_${preservedProfile.studentId}`);
+            } catch (e) { /* ignore */ }
+          }
           return { ok: true, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
         } catch (err) {
           return { ok: false, error: translateFirebaseError(err) };
@@ -915,40 +934,51 @@
       accounts[key].summary = updatedSummary;
       accounts[key].state = updatedState;
       this.saveLocalAccounts(accounts);
-      localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+      try {
+        localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+      } catch (e) { /* ignore */ }
+      if (mode === 'full') {
+        try { await this.deleteStudentSkillSubmissions(uid); } catch (e) { /* non-fatal */ }
+        try {
+          localStorage.removeItem(`netquest_boss_streak_${uid}`);
+          if (preservedProfile.studentId) localStorage.removeItem(`netquest_boss_streak_${preservedProfile.studentId}`);
+        } catch (e) { /* ignore */ }
+      }
       return { ok: true, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
     },
 
-    async setStudentBadge(targetDoc, badgeId, grant = true) {
-      if (!targetDoc || !targetDoc.uid) return { ok: false, error: 'ไม่พบข้อมูลบัญชีนักศึกษา' };
-      const uid = targetDoc.uid;
-      const oldState = (targetDoc.state && typeof targetDoc.state === 'object') ? targetDoc.state : {};
-      const set = new Set(Array.isArray(oldState.badges) ? oldState.badges : []);
-      if (grant) set.add(badgeId); else set.delete(badgeId);
-      const badges = [...set].slice(0, 30);
-      const updatedState = { ...oldState, badges };
-      const updatedDoc = { ...targetDoc, badgeCount: badges.length, state: updatedState };
+    async deleteStudentSkillSubmissions(uid) {
+      if (!uid) return { ok: true, deletedCount: 0 };
+      let deletedCount = 0;
 
-      if (this.isCloud()) {
+      if (this.isCloud() && this.auth && this.auth.currentUser) {
         try {
-          await this.db.collection('students').doc(uid).update({
-            'state.badges': badges,
-            badgeCount: badges.length,
-            updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
-          });
-          return { ok: true, updatedDoc };
+          const snap = await this.db.collection('skillSubmissions')
+            .where('uid', '==', uid)
+            .get();
+          if (!snap.empty) {
+            await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
+            deletedCount = snap.size;
+          }
         } catch (err) {
-          return { ok: false, error: translateFirebaseError(err) };
+          console.warn('[NetQuest] deleteStudentSkillSubmissions cloud warning:', err);
         }
       }
 
-      const key = sanitizeStudentId(targetDoc.studentId || uid.replace(/^local_/, '')).toLowerCase();
-      const accounts = this.getLocalAccounts();
-      if (!accounts[key]) return { ok: false, error: 'ไม่พบบัญชีนักศึกษาในเครื่องนี้' };
-      accounts[key].state = { ...(accounts[key].state || {}), badges };
-      if (accounts[key].summary) accounts[key].summary.badgeCount = badges.length;
-      this.saveLocalAccounts(accounts);
-      return { ok: true, updatedDoc };
+      const localMap = this.getLocalSkillSubmissions();
+      let localChanged = false;
+      Object.keys(localMap).forEach((docId) => {
+        const item = localMap[docId];
+        if ((item && item.uid === uid) || docId.startsWith(`${uid}_u`)) {
+          delete localMap[docId];
+          localChanged = true;
+          if (!this.isCloud()) deletedCount++;
+        }
+      });
+      if (localChanged) {
+        this.saveLocalSkillSubmissions(localMap);
+      }
+      return { ok: true, deletedCount };
     },
 
     async resetAllStudentsProgress(studentDocs, mode, createFreshStateFn) {
@@ -972,6 +1002,132 @@
         });
       }
       return { ok: failCount === 0, successCount, failCount, updatedMap };
+    },
+
+    async setStudentBadge(targetDoc, badgeId, grant, freshDefaultState) {
+      if (!targetDoc || !targetDoc.uid || !badgeId) {
+        return { ok: false, error: 'ไม่พบข้อมูลบัญชีนักศึกษาหรือรหัสเหรียญตรา' };
+      }
+
+      const uid = targetDoc.uid;
+      const shouldGrant = Boolean(grant);
+
+      const buildUpdatedPayload = (sourceDoc) => {
+        const oldState = (sourceDoc && sourceDoc.state && typeof sourceDoc.state === 'object') ? sourceDoc.state : {};
+        const oldProf = (oldState.profile && typeof oldState.profile === 'object') ? oldState.profile : {};
+
+        const preservedProfile = {
+          name: String(oldProf.name || sourceDoc.name || sourceDoc.studentId || 'ผู้เรียน'),
+          studentId: String(oldProf.studentId || sourceDoc.studentId || ''),
+          classRoom: String(oldProf.classRoom || sourceDoc.classRoom || '-'),
+          heroClass: String(oldProf.heroClass || sourceDoc.heroClass || 'paladin'),
+          created: true
+        };
+
+        const existingBadges = Array.isArray(oldState.badges) ? [...oldState.badges] : ['first_login'];
+        const badgeSet = new Set(existingBadges);
+        if (shouldGrant) badgeSet.add(badgeId);
+        else badgeSet.delete(badgeId);
+        const updatedBadges = [...badgeSet];
+
+        const updatedState = {
+          ...freshDefaultState,
+          profile: preservedProfile,
+          xp: Math.max(0, Math.round(Number(typeof oldState.xp === 'number' ? oldState.xp : (sourceDoc.xp || 0)))),
+          coins: Math.max(0, Math.round(Number(typeof oldState.coins === 'number' ? oldState.coins : freshDefaultState.coins))),
+          hp: Math.max(0, Math.round(Number(typeof oldState.hp === 'number' ? oldState.hp : freshDefaultState.hp))),
+          inventory: { ...freshDefaultState.inventory, ...(oldState.inventory || {}) },
+          equipment: Array.isArray(oldState.equipment) ? [...oldState.equipment] : [],
+          badges: updatedBadges,
+          unitProgress: { ...freshDefaultState.unitProgress, ...(oldState.unitProgress || {}) },
+          daily: { ...freshDefaultState.daily, ...(oldState.daily || {}) },
+          arcadeHighScore: Math.max(0, Math.round(Number(typeof oldState.arcadeHighScore === 'number' ? oldState.arcadeHighScore : (sourceDoc.arcadeHighScore || 0)))),
+          crt: Boolean(oldState.crt)
+        };
+
+        const clearedUnits = Object.values(updatedState.unitProgress).filter((u) => u && u.bossCleared).length;
+        const updatedSummary = {
+          studentId: preservedProfile.studentId,
+          name: preservedProfile.name,
+          classRoom: preservedProfile.classRoom,
+          heroClass: preservedProfile.heroClass,
+          level: Math.max(1, Math.min(10, Number(sourceDoc.level || 1))),
+          xp: updatedState.xp,
+          unitsCleared: Math.max(0, Math.min(10, clearedUnits || Number(sourceDoc.unitsCleared || 0))),
+          badgeCount: updatedBadges.length,
+          arcadeHighScore: updatedState.arcadeHighScore,
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+
+        return { updatedState, updatedSummary };
+      };
+
+      if (this.isCloud()) {
+        const user = this.auth && this.auth.currentUser;
+        if (!user) return { ok: false, error: 'กรุณาเข้าสู่ระบบด้วยบัญชีครูผู้สอนก่อน' };
+        try {
+          const tokenRes = await user.getIdTokenResult();
+          if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
+            return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่มอบเหรียญตราได้' };
+          }
+          const snap = await this.db.collection('students').doc(uid).get();
+          const latestDoc = snap.exists ? { uid, ...snap.data() } : targetDoc;
+          const { updatedState, updatedSummary } = buildUpdatedPayload(latestDoc);
+
+          await this.db.collection('students').doc(uid).set({
+            uid,
+            ...updatedSummary,
+            state: updatedState,
+            updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          try {
+            localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+          } catch (e) { /* ignore */ }
+          return { ok: true, granted: shouldGrant, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
+        } catch (err) {
+          return { ok: false, error: translateFirebaseError(err) };
+        }
+      }
+
+      // Local Mode
+      const key = sanitizeStudentId(targetDoc.studentId || uid.replace(/^local_/, '')).toLowerCase();
+      const accounts = this.getLocalAccounts();
+      if (!accounts[key]) {
+        return { ok: false, error: 'ไม่พบบัญชีนักศึกษาในเครื่องนี้' };
+      }
+      const latestDoc = { uid, ...(accounts[key].summary || {}), state: accounts[key].state || null };
+      const { updatedState, updatedSummary } = buildUpdatedPayload(latestDoc);
+      accounts[key].summary = updatedSummary;
+      accounts[key].state = updatedState;
+      this.saveLocalAccounts(accounts);
+      try {
+        localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+      } catch (e) { /* ignore */ }
+      return { ok: true, granted: shouldGrant, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
+    },
+
+    subscribeStudentDoc(uid, callback) {
+      if (this._unsubStudentDoc) {
+        try { this._unsubStudentDoc(); } catch (e) { /* ignore */ }
+        this._unsubStudentDoc = null;
+      }
+      if (!uid || !this.isCloud() || !this.db || !this.auth || !this.auth.currentUser) return;
+      this._unsubStudentDoc = this.db.collection('students').doc(uid).onSnapshot(
+        (doc) => {
+          if (!doc.exists || (doc.metadata && doc.metadata.hasPendingWrites)) return;
+          if (typeof callback === 'function') callback(doc.data());
+        },
+        (err) => {
+          console.warn('[NetQuest] subscribeStudentDoc error:', err);
+        }
+      );
+    },
+
+    unsubscribeStudentDoc() {
+      if (this._unsubStudentDoc) {
+        try { this._unsubStudentDoc(); } catch (e) { /* ignore */ }
+        this._unsubStudentDoc = null;
+      }
     },
 
     async resetStudentPasswordByTeacher(targetDoc, newPassword) {
