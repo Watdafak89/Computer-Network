@@ -1,11 +1,13 @@
 /**
- * NetQuest 16-Bit: Admin Script for Managing Firebase Auth Custom Claim (teacher: true)
+ * NetQuest 16-Bit: Admin Script for Managing Firebase Auth Custom Claims & Student Accounts
  *
  * Usage:
  *   node set-teacher-claim.mjs create-teacher <teacherId-or-email> <password>
  *   node set-teacher-claim.mjs grant <email-or-studentId-or-uid>
  *   node set-teacher-claim.mjs revoke <email-or-studentId-or-uid>
  *   node set-teacher-claim.mjs check <email-or-studentId-or-uid>
+ *   node set-teacher-claim.mjs reset-password <email-or-studentId-or-uid> <newPassword>
+ *   node set-teacher-claim.mjs delete-user <email-or-studentId-or-uid>
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,14 +27,18 @@ function resolveServiceAccountPath() {
   return null;
 }
 
-function toAccountEmail(identifier) {
-  const raw = String(identifier || '').trim();
-  if (raw.includes('@')) return raw.toLowerCase();
-  const clean = raw.replace(/\s+/g, '').replace(/[^a-zA-Z0-9_-]/g, '');
-  return `${clean.toLowerCase()}@student.netquest.local`;
+function sanitizeStudentId(raw) {
+  return String(raw || '').trim().replace(/\s+/g, '').replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-async function resolveUser(auth, identifier) {
+function toAccountEmail(identifier, slot = 0) {
+  const raw = String(identifier || '').trim();
+  if (raw.includes('@')) return raw.toLowerCase();
+  const clean = sanitizeStudentId(raw).toLowerCase();
+  return slot > 0 ? `${clean}_v${slot}@student.netquest.local` : `${clean}@student.netquest.local`;
+}
+
+async function resolveUser(auth, db, identifier) {
   const raw = String(identifier || '').trim();
   if (!raw) throw new Error('กรุณาระบุอีเมล, รหัสประจำตัว หรือ UID');
 
@@ -40,8 +46,29 @@ async function resolveUser(auth, identifier) {
     return auth.getUserByEmail(raw.toLowerCase());
   }
 
-  // Try mapped student/teacher ID email first, then fallback to raw UID
-  const mappedEmail = toAccountEmail(raw);
+  // Consult accountDirectory/{cleanId} first so versioned student slots resolve to their active UID
+  const cleanLower = sanitizeStudentId(raw).toLowerCase();
+  if (db && cleanLower.length >= 4 && cleanLower.length <= 40) {
+    try {
+      const dirSnap = await db.collection('accountDirectory').doc(cleanLower).get();
+      if (dirSnap.exists) {
+        const dir = dirSnap.data() || {};
+        if (dir.activeUid) {
+          try {
+            return await auth.getUser(dir.activeUid);
+          } catch (e) { /* fall through */ }
+        }
+        if (typeof dir.authSlot === 'number' && dir.authSlot > 0) {
+          try {
+            return await auth.getUserByEmail(toAccountEmail(cleanLower, dir.authSlot));
+          } catch (e) { /* fall through */ }
+        }
+      }
+    } catch (e) { /* ignore Firestore lookup error and fall back to Auth */ }
+  }
+
+  // Try mapped student/teacher ID email (slot 0) first, then fallback to raw UID
+  const mappedEmail = toAccountEmail(raw, 0);
   try {
     return await auth.getUserByEmail(mappedEmail);
   } catch (err) {
@@ -54,22 +81,27 @@ async function resolveUser(auth, identifier) {
 
 function printUsage() {
   console.log(`
-วิธีใช้งานสคริปต์กำหนดสิทธิ์ครูผู้สอน (Custom Claim: { teacher: true }):
+วิธีใช้งานสคริปต์ผู้ดูแลระบบ (สิทธิ์ครูผู้สอน / รีเซ็ตรหัสผ่าน / ลบบัญชี):
   node set-teacher-claim.mjs create-teacher <teacherId-or-email> <password>
   node set-teacher-claim.mjs grant <email-or-studentId-or-uid>
   node set-teacher-claim.mjs revoke <email-or-studentId-or-uid>
   node set-teacher-claim.mjs check <email-or-studentId-or-uid>
+  node set-teacher-claim.mjs reset-password <email-or-studentId-or-uid> <newPassword>
+  node set-teacher-claim.mjs delete-user <email-or-studentId-or-uid>
 
 ตัวอย่าง:
   node set-teacher-claim.mjs create-teacher teacher01 MyPass1234
   node set-teacher-claim.mjs grant wat.overclock@gmail.com
   node set-teacher-claim.mjs check teacher01
+  node set-teacher-claim.mjs reset-password 6720101001 123456
+  node set-teacher-claim.mjs delete-user 6720101001
 `);
 }
 
 async function main() {
   const [cmd, target, extra] = process.argv.slice(2);
-  if (!cmd || !target || !['create-teacher', 'grant', 'revoke', 'check'].includes(cmd)) {
+  const validCommands = ['create-teacher', 'grant', 'revoke', 'check', 'reset-password', 'delete-user'];
+  if (!cmd || !target || !validCommands.includes(cmd)) {
     printUsage();
     process.exit(1);
   }
@@ -88,6 +120,7 @@ async function main() {
   });
 
   const auth = admin.auth();
+  const db = admin.firestore();
 
   if (cmd === 'create-teacher') {
     if (!extra || extra.length < 6) {
@@ -115,7 +148,7 @@ async function main() {
     return;
   }
 
-  const user = await resolveUser(auth, target);
+  const user = await resolveUser(auth, db, target);
 
   if (cmd === 'check') {
     console.log(`UID: ${user.uid}`);
@@ -136,6 +169,50 @@ async function main() {
     delete nextClaims.teacher;
     await auth.setCustomUserClaims(user.uid, nextClaims);
     console.log(`🔒 ถอดสิทธิ์ teacher ออกจาก ${user.email || user.uid} เรียบร้อยแล้ว!`);
+    return;
+  }
+
+  if (cmd === 'reset-password') {
+    if (!extra || extra.length < 6) {
+      console.error('❌ รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+      process.exit(1);
+    }
+    await auth.updateUser(user.uid, { password: extra });
+    console.log(`🔑 รีเซ็ตรหัสผ่านให้ ${user.email || user.uid} (UID: ${user.uid}) เรียบร้อยแล้ว!`);
+    return;
+  }
+
+  if (cmd === 'delete-user') {
+    await auth.deleteUser(user.uid);
+    try {
+      await db.collection('students').doc(user.uid).delete();
+      const subsSnap = await db.collection('skillSubmissions').where('uid', '==', user.uid).get();
+      for (const subDoc of subsSnap.docs) {
+        await subDoc.ref.delete();
+      }
+      const userEmail = String(user.email || '').toLowerCase();
+      if (userEmail.endsWith('@student.netquest.local')) {
+        const baseId = sanitizeStudentId(userEmail.split('@')[0].replace(/_v\d+$/, '')).toLowerCase();
+        if (baseId.length >= 4 && baseId.length <= 40) {
+          const dirRef = db.collection('accountDirectory').doc(baseId);
+          const dirSnap = await dirRef.get();
+          const dirData = dirSnap.exists ? (dirSnap.data() || {}) : null;
+          const nextSlot = ((dirData && typeof dirData.authSlot === 'number') ? dirData.authSlot : 0) + 1;
+          if (nextSlot <= 100) {
+            await dirRef.set({
+              studentId: (dirData && dirData.studentId) || baseId,
+              authSlot: nextSlot,
+              activeUid: '',
+              status: 'deleted',
+              updatedAtServer: admin.firestore.FieldValue.serverTimestamp()
+            });
+          }
+        }
+      }
+    } catch (cleanErr) {
+      console.warn('⚠️ ลบบัญชีใน Auth สำเร็จ แต่มีข้อเตือนขณะทำความสะอาด Firestore:', cleanErr.message || cleanErr);
+    }
+    console.log(`🗑️ ลบบัญชี ${user.email || user.uid} (UID: ${user.uid}) เรียบร้อยแล้ว!`);
   }
 }
 

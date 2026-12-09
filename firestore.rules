@@ -7,27 +7,49 @@ service cloud.firestore {
     // ===============================================================
     //
     // Roles:
+    //   - Unauthenticated: can ONLY perform point lookup (`get`) on
+    //     accountDirectory/{cleanId} (which contains NO PII and NO password
+    //     hashes) so login/registration can resolve the active versioned Auth
+    //     slot before Firebase Auth sign-in. Collection listing (`list`) and
+    //     all other collections are strictly denied.
     //   - Student (default): authenticated user (request.auth != null) without
     //     teacher claim; can read students, customQuestions, and
     //     courseSettings/unitLocks, create/update only their own
-    //     students/{request.auth.uid} document, and read/create/update/delete
-    //     only their own skillSubmissions/{uid}_u{unitId} documents while
-    //     pending review (resource.data.status == 'submitted'): students may
-    //     delete a pending submission to unsubmit and edit their answers, or
-    //     update it while keeping status == 'submitted', teacherScore == -1,
-    //     and teacherComment == ''. Once graded (resource.data.status ==
-    //     'graded'), a submission is immutable to students (cannot be updated
-    //     or deleted by the student owner).
+    //     students/{request.auth.uid} document, claim a previously `'deleted'`
+    //     accountDirectory/{cleanId} slot when re-registering with the matching
+    //     versioned Auth email, and read/create/update/delete only their own
+    //     skillSubmissions/{uid}_u{unitId} documents while pending review
+    //     (resource.data.status == 'submitted'): students may delete a pending
+    //     submission to unsubmit and edit their answers, or update it while
+    //     keeping status == 'submitted', teacherScore == -1, and
+    //     teacherComment == ''. Once graded (resource.data.status == 'graded'),
+    //     a submission is immutable to students (cannot be updated or deleted by
+    //     the student owner).
     //   - Teacher: authenticated user with Firebase Auth Custom Claim
     //     `teacher: true` (checked via isTeacher() using
-    //     request.auth.token.teacher == true); can update (e.g., reset
-    //     EXP/progress) and delete (e.g., removing test accounts)
+    //     request.auth.token.teacher == true); can list/create/update/delete
+    //     accountDirectory/{cleanId} for password-reset slot migration and
+    //     registration deletion, can create (e.g., migrating a student's doc to
+    //     a new Auth UID during password reset), update (e.g., reset
+    //     EXP/progress or toggle badges), and delete (e.g., removing accounts)
     //     students/{userId} while all schema & immutability checks remain
     //     enforced, can create/update/delete customQuestions/{docId}, can
     //     create/update/delete courseSettings/unitLocks to lock/unlock units,
-    //     and can read, grade (update), and delete skillSubmissions/{docId}.
+    //     and can read, create (e.g., migrating graded/submitted worksheets to a
+    //     new Auth UID during password reset), grade (update), and delete
+    //     skillSubmissions/{docId}.
     //
     // This security rules file assumes the following data structures:
+    //
+    // Collection: accountDirectory
+    // Document ID: {cleanId} (sanitized lowercase studentId, 4..40 chars, [a-z0-9_-])
+    // Note: Intentionally stores NO PII and NO password hashes.
+    // Fields:
+    //   - studentId: string (required, 4..40 chars) - student ID code
+    //   - authSlot: int (required, 0..100) - versioned Firebase Auth email slot
+    //   - activeUid: string (required, 0..128 chars; '' when deleted, 1..128 when active)
+    //   - status: string (required, enum: 'active'|'deleted') - slot lifecycle state
+    //   - updatedAtServer: timestamp (required, must equal request.time)
     //
     // Collection: students
     // Document ID: {userId} (student Firebase Auth UID)
@@ -247,7 +269,25 @@ service cloud.firestore {
         data.updatedAtServer == request.time;
     }
 
-    function isValidSkillSubmission(data) {
+    function isValidAccountDirectory(data, cleanId) {
+      return hasRequiredFields([
+          'studentId', 'authSlot', 'activeUid', 'status', 'updatedAtServer'
+        ]) &&
+        hasOnlyAllowedFields([
+          'studentId', 'authSlot', 'activeUid', 'status', 'updatedAtServer'
+        ]) &&
+        cleanId.matches('^[a-z0-9_-]{4,40}$') &&
+        validString(data.studentId, 4, 40) &&
+        validIntRange(data.authSlot, 0, 100) &&
+        validString(data.activeUid, 0, 128) &&
+        data.status in ['active', 'deleted'] &&
+        ((data.status == 'deleted' && data.activeUid == '') ||
+          (data.status == 'active' && data.activeUid.size() >= 1)) &&
+        data.updatedAtServer is timestamp &&
+        data.updatedAtServer == request.time;
+    }
+
+    function isValidSkillSubmission(data, docId) {
       return hasRequiredFields([
           'uid', 'unitId', 'studentId', 'name', 'classRoom', 'answers',
           'autoScore', 'part2Score', 'part2Total', 'status',
@@ -260,6 +300,7 @@ service cloud.firestore {
         ]) &&
         validString(data.uid, 1, 128) &&
         validIntRange(data.unitId, 1, 10) &&
+        docId == (data.uid + '_u' + string(data.unitId)) &&
         validString(data.studentId, 4, 40) &&
         validString(data.name, 1, 120) &&
         validString(data.classRoom, 0, 40) &&
@@ -284,12 +325,34 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Versioned Auth slot directory for Teacher-driven password reset and registration deletion
+    // Contains NO PII and NO password hashes. Point lookup (`get`) is intentionally public so
+    // login/register can resolve `authSlot` before Auth; collection listing (`list`) is teacher-only.
+    match /accountDirectory/{cleanId} {
+      allow get: if true;
+      allow list: if isTeacher();
+      allow create: if isTeacher() &&
+        isValidAccountDirectory(request.resource.data, cleanId);
+      allow update: if isValidAccountDirectory(request.resource.data, cleanId) &&
+        (isTeacher() ||
+          (isAuthenticated() &&
+            resource.data.status == 'deleted' &&
+            request.resource.data.status == 'active' &&
+            request.resource.data.activeUid == request.auth.uid &&
+            request.resource.data.authSlot == resource.data.authSlot &&
+            (request.resource.data.studentId.lower() == resource.data.studentId.lower() ||
+              request.resource.data.studentId.lower() == cleanId) &&
+            request.resource.data.authSlot >= 1 &&
+            ('email' in request.auth.token) &&
+            request.auth.token.email == (cleanId + '_v' + string(resource.data.authSlot) + '@student.netquest.local')));
+      allow delete: if isTeacher();
+    }
+
     // Student profiles, saved game states, and class leaderboard query
     match /students/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isOwner(userId) &&
+      allow create: if ((isOwner(userId) && uidUnchanged()) || isTeacher()) &&
         isValidStudent(request.resource.data, userId) &&
-        uidUnchanged() &&
         (!('createdAtServer' in request.resource.data) ||
           request.resource.data.createdAtServer == request.time);
       allow update: if (isOwner(userId) || isTeacher()) &&
@@ -324,14 +387,14 @@ service cloud.firestore {
         (isAuthenticated() &&
           (docId.matches('^' + request.auth.uid + '_u[0-9]+$') ||
             (resource != null && resource.data.uid == request.auth.uid)));
-      allow create: if isAuthenticated() &&
-        isValidSkillSubmission(request.resource.data) &&
-        docId == (request.auth.uid + '_u' + string(request.resource.data.unitId)) &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.status == 'submitted' &&
-        request.resource.data.teacherScore == -1 &&
-        request.resource.data.teacherComment == '';
-      allow update: if isValidSkillSubmission(request.resource.data) &&
+      allow create: if isValidSkillSubmission(request.resource.data, docId) &&
+        (isTeacher() ||
+          (isAuthenticated() &&
+            request.resource.data.uid == request.auth.uid &&
+            request.resource.data.status == 'submitted' &&
+            request.resource.data.teacherScore == -1 &&
+            request.resource.data.teacherComment == ''));
+      allow update: if isValidSkillSubmission(request.resource.data, docId) &&
         areImmutableFieldsUnchanged(['uid', 'unitId']) &&
         (isTeacher() ||
           (isAuthenticated() &&

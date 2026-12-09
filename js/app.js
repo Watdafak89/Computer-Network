@@ -4396,7 +4396,7 @@
 
           <div class="pixel-box pixel-box-gold" style="padding:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="color:var(--amber); margin:0;">👥 จัดการและรีเซ็ตข้อมูล EXP / เหรียญนักเรียน</h4>
+              <h4 style="color:var(--amber); margin:0;">👥 จัดการบัญชีนักเรียน / รีเซ็ตรหัสผ่าน / EXP / เหรียญ</h4>
               ${canManageQuestions ? `
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามรายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
@@ -4411,7 +4411,7 @@
               </div>
             ` : `
               <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
-                กด <b>🔄 รีเซ็ต EXP ทั้งหมด</b> หรือ <b>🪙 รีเซ็ตเหรียญทั้งหมด</b> เพื่อล้างค่าให้นักเรียนทุกคนพร้อมกัน (หากพิมพ์ชื่อห้องในช่องค้นหา จะรีเซ็ตเฉพาะห้องนั้น และจะข้ามบัญชีครูโดยอัตโนมัติ) หรือกดรีเซ็ตรายบุคคลในตารางด้านล่าง
+                กด <b>🔄 รีเซ็ต EXP ทั้งหมด</b> หรือ <b>🪙 รีเซ็ตเหรียญทั้งหมด</b> เพื่อล้างค่าให้นักเรียนทุกคนพร้อมกัน (หากพิมพ์ชื่อห้องในช่องค้นหา จะรีเซ็ตเฉพาะห้องนั้น และจะข้ามบัญชีครูโดยอัตโนมัติ) หรือจัดการรายบุคคลในตารางด้านล่าง: กด <b>🔑 รีเซ็ตรหัส</b> เพื่อตั้งรหัสผ่านใหม่โดยคงข้อมูล EXP และใบงานเดิมไว้ครบ หรือกด <b>🗑️ ลบลงทะเบียน</b> เพื่อลบข้อมูลและเปิดให้นักเรียนลงทะเบียนใหม่ด้วยรหัสนักศึกษาเดิมได้ทันที
               </p>
               <input id="teacher-student-search" class="px-input" style="margin-bottom:10px;" value="${this.teacherStudentFilter || ''}" placeholder="🔍 ค้นหาด้วย รหัสนักศึกษา, ชื่อ หรือ ห้อง..." oninput="App.filterTeacherStudents(this.value)" />
               <div id="teacher-students-table-wrap" style="max-height:240px; overflow:auto;"></div>
@@ -4806,7 +4806,13 @@
                   <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
                   <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
                   <button class="px-btn px-btn-sm" onclick="App.resetStudentExpUI('${s.uid}', 'full')" title="รีเซ็ต EXP + เหรียญ + หน่วย + เหรียญตราทั้งหมด">🧹 ทั้งหมด</button>
-                  ${s.uid !== this.currentUid ? `<button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRecordUI('${s.uid}', '${s.studentId}')" title="ลบบัญชีนี้ออกจากตาราง">🗑️</button>` : ''}
+                  ${(s.state && Array.isArray(s.state.badges) && s.state.badges.includes('grade4_sure'))
+                    ? `<button class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleGrade4BadgeUI('${s.uid}', false)" title="เพิกถอนเหรียญตรา เกรด 4 แน่นอน">🎓 ✔ เกรด 4</button>`
+                    : `<button class="px-btn px-btn-sm" onclick="App.toggleGrade4BadgeUI('${s.uid}', true)" title="มอบเหรียญตรา เกรด 4 แน่นอน">🎓 มอบเกรด 4</button>`}
+                  ${s.uid !== this.currentUid ? `
+                    <button class="px-btn px-btn-violet px-btn-sm" onclick="App.resetStudentPasswordUI('${s.uid}')" title="ตั้งรหัสผ่านใหม่ให้นักเรียน (คงข้อมูล EXP และใบงานเดิมไว้ครบ)">🔑 รีเซ็ตรหัส</button>
+                    <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRegistrationUI('${s.uid}')" title="ลบการลงทะเบียนและข้อมูลนักเรียน เพื่อให้ลงทะเบียนใหม่ด้วยรหัสเดิมได้">🗑️ ลบลงทะเบียน</button>
+                  ` : ''}
                 </td>
               </tr>
               `;
@@ -4860,6 +4866,28 @@
           : `🔄 รีเซ็ต EXP ของ ${target.name} (${target.studentId}) เป็น 0 XP (LV.1) เรียบร้อย!`));
     },
 
+    async toggleGrade4BadgeUI(uid, grant) {
+      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
+      if (!target) return;
+      const msg = grant
+        ? `มอบเหรียญตรา "🎓 เกรด 4 แน่นอน" ให้ ${target.name} (${target.studentId}) หรือไม่?`
+        : `เพิกถอนเหรียญตรา "🎓 เกรด 4 แน่นอน" ของ ${target.name} (${target.studentId}) หรือไม่?`;
+      if (!confirm(msg)) return;
+      const res = await FirebaseService.setStudentBadge(target, 'grade4_sure', grant);
+      if (!res.ok) {
+        soundFX.playPlayerHurt();
+        alert(res.error || 'ไม่สามารถบันทึกเหรียญตราได้');
+        return;
+      }
+      const idx = this.teacherStudentsList.findIndex((s) => s.uid === uid);
+      if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
+      this.renderTeacherStudentsTable();
+      soundFX.playPowerUp();
+      this.toast(grant
+        ? `🎓 มอบเหรียญ "เกรด 4 แน่นอน" ให้ ${target.name} เรียบร้อย!`
+        : `↩️ เพิกถอนเหรียญ "เกรด 4 แน่นอน" ของ ${target.name} แล้ว`);
+    },
+
     async resetAllStudentsUI(mode = 'exp') {
       const q = (this.teacherStudentFilter || '').trim().toLowerCase();
       const targets = (this.teacherStudentsList || []).filter((s) => {
@@ -4902,18 +4930,110 @@
       }
     },
 
-    async deleteStudentRecordUI(uid, studentId) {
-      if (!confirm(`ต้องการลบข้อมูลตารางอันดับของรหัส ${studentId} ออกจาก Cloud Firestore หรือไม่?`)) return;
-      const res = await FirebaseService.deleteStudentRecord(uid, studentId);
-      if (!res.ok) {
+    async resetStudentPasswordUI(uid) {
+      if (!uid || uid === this.currentUid) {
         soundFX.playPlayerHurt();
-        alert(res.error || 'ลบข้อมูลไม่สำเร็จ');
+        alert('ไม่สามารถรีเซ็ตรหัสผ่านบัญชีครูที่กำลังใช้งานอยู่ได้');
         return;
       }
-      this.teacherStudentsList = (this.teacherStudentsList || []).filter((s) => s.uid !== uid);
+      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
+      if (!target || target.uid === this.currentUid) return;
+
+      const rawPass = prompt(
+        `ตั้งรหัสผ่านใหม่ให้ "${target.name}" (${target.studentId})\nกรอกรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร เช่น 123456):\n(ข้อมูล EXP, เหรียญ, ด่านที่ผ่าน และใบงานเดิมจะอยู่ครบ)`,
+        '123456'
+      );
+      if (rawPass === null) return;
+      const newPass = rawPass.trim();
+      if (!newPass) return;
+      if (newPass.length < 6) {
+        soundFX.playPlayerHurt();
+        alert('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
+        return;
+      }
+
+      if (!confirm(`ยืนยันตั้งรหัสผ่านใหม่ให้ "${target.name}" (${target.studentId}) เป็น "${newPass}" หรือไม่?\n(ข้อมูล EXP, เหรียญ, ด่านที่ผ่าน และใบงานเดิมจะอยู่ครบ)`)) {
+        return;
+      }
+
+      const res = await FirebaseService.resetStudentPasswordByTeacher(target, newPass);
+      if (!res.ok) {
+        soundFX.playPlayerHurt();
+        alert(res.error || 'ไม่สามารถรีเซ็ตรหัสผ่านได้');
+        return;
+      }
+
+      const updatedDoc = res.updatedDoc || { ...target, uid: res.newUid || target.uid };
+      const idx = (this.teacherStudentsList || []).findIndex((s) => s.uid === uid);
+      if (idx >= 0) this.teacherStudentsList[idx] = updatedDoc;
       this.renderTeacherStudentsTable();
-      soundFX.playSelect();
-      this.toast(`🗑️ ลบข้อมูลของ ${studentId} ออกจากฐานข้อมูลแล้ว`);
+
+      if (global.FirebaseService && Array.isArray(this.teacherSkillSubmissions)) {
+        try {
+          this.teacherSkillSubmissions = await FirebaseService.fetchAllSkillSubmissionsForTeacher();
+          this.renderTeacherSkillsTable();
+          if (this.activeGradingDocId && String(this.activeGradingDocId).startsWith(`${uid}_`)) {
+            this.activeGradingDocId = null;
+            const graderBox = document.getElementById('teacher-skill-grader');
+            if (graderBox) graderBox.classList.add('hidden');
+          }
+        } catch (e) { /* keep existing submissions list */ }
+      }
+
+      soundFX.playPowerUp();
+      const doneMsg = `✅ รีเซ็ตรหัสผ่านให้ ${target.name} (${target.studentId}) เป็น "${newPass}" เรียบร้อยแล้ว!\nนักเรียนสามารถใช้รหัสนักศึกษาเดิมและรหัสผ่านใหม่เข้าสู่ระบบได้ทันที`;
+      this.toast(`✅ รีเซ็ตรหัสผ่านให้ ${target.name} (${target.studentId}) เป็น "${newPass}" เรียบร้อยแล้ว!`);
+      alert(doneMsg);
+    },
+
+    async deleteStudentRegistrationUI(uid) {
+      if (!uid || uid === this.currentUid) {
+        soundFX.playPlayerHurt();
+        alert('ไม่สามารถลบการลงทะเบียนบัญชีครูที่กำลังใช้งานอยู่ได้');
+        return;
+      }
+      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
+      if (!target || target.uid === this.currentUid) return;
+
+      if (!confirm(
+        `⚠️ ต้องการ "ลบการลงทะเบียน" ของ "${target.name}" (${target.studentId}) หรือไม่?\n`
+        + `• ข้อมูลโปรไฟล์, EXP, เหรียญ และใบงานแบบฝึกทักษะของนักเรียนคนนี้จะถูกลบทั้งหมด\n`
+        + `• หลังจากลบแล้ว นักเรียนสามารถกดลงทะเบียนใหม่ด้วยรหัสนักศึกษาเดิม (${target.studentId}) ได้ทันที`
+      )) {
+        return;
+      }
+      if (!confirm(
+        `⚠️ ยืนยันครั้งที่ 2: ต้องการลบการลงทะเบียนและข้อมูลทั้งหมดของ "${target.name}" (${target.studentId}) ถาวรหรือไม่?\nกด "ตกลง" เพื่อดำเนินการ (ไม่สามารถย้อนกลับได้)`
+      )) {
+        return;
+      }
+
+      const res = await FirebaseService.deleteStudentRegistrationByTeacher(target);
+      if (!res.ok) {
+        soundFX.playPlayerHurt();
+        alert(res.error || 'ไม่สามารถลบการลงทะเบียนได้');
+        return;
+      }
+
+      this.teacherStudentsList = (this.teacherStudentsList || []).filter((s) => s.uid !== uid);
+      if (Array.isArray(this.teacherSkillSubmissions)) {
+        this.teacherSkillSubmissions = this.teacherSkillSubmissions.filter(
+          (sub) => sub.uid !== uid && !String(sub.id || '').startsWith(`${uid}_`)
+        );
+      }
+      if (this.activeGradingDocId && String(this.activeGradingDocId).startsWith(`${uid}_`)) {
+        this.activeGradingDocId = null;
+        const graderBox = document.getElementById('teacher-skill-grader');
+        if (graderBox) graderBox.classList.add('hidden');
+      }
+      this.renderTeacherStudentsTable();
+      this.renderTeacherSkillsTable();
+      soundFX.playPowerUp();
+      this.toast(`🗑️ ลบการลงทะเบียนของ ${target.name} (${target.studentId}) เรียบร้อยแล้ว (สามารถลงทะเบียนใหม่ได้ทันที)`);
+    },
+
+    async deleteStudentRecordUI(uid, studentId) {
+      return this.deleteStudentRegistrationUI(uid);
     },
 
     async refreshTeacherClaimUI() {
