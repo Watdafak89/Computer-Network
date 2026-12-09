@@ -77,6 +77,9 @@
     teacherStudentRoomFilter: 'all',
     currentUnitId: 1,
     currentTab: 'codex',
+    stageExpanded: false,
+    stageFontZoom: 'normal',
+    _stageEscListenerBound: false,
     selectedClassTemp: 'paladin',
     selectedAuthClass: 'paladin',
     battle: null,
@@ -205,6 +208,20 @@
       this.renderHUD();
       this.renderDashboard();
       this.startHpRegenTimer();
+      if (!this._stageEscListenerBound) {
+        this._stageEscListenerBound = true;
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape' || !this.stageExpanded) return;
+          const stageEl = document.getElementById('view-stage');
+          if (!stageEl || stageEl.classList.contains('hidden')) return;
+          if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+          soundFX.playSelect();
+          this.stageExpanded = false;
+          this.applyStagePresentationState();
+          this.toast('🗗 กลับสู่มุมมองปกติแล้ว');
+        });
+      }
+      this.applyStagePresentationState();
 
       // Hydrate last-known lockedUnits synchronously so refresh never flashes locked units as open
       try {
@@ -226,7 +243,12 @@
             this.isTeacher = false;
             this.courseDataReady = false;
             this.state = createDefaultState();
+            this.stageExpanded = false;
+            this.stageFontZoom = 'normal';
             document.body.classList.remove('crt-active');
+            document.getElementById('view-stage')?.classList.add('hidden');
+            document.getElementById('view-dashboard')?.classList.remove('hidden');
+            this.applyStagePresentationState();
             this.renderHUD();
             this.renderDashboard();
             this.openAuthModal('login');
@@ -1062,7 +1084,10 @@
       this.state = createDefaultState();
       this.closeModal('modal-profile');
       this.closeModal('modal-teacher');
+      this.stageExpanded = false;
+      this.stageFontZoom = 'normal';
       this.showWorldMap();
+      this.applyStagePresentationState();
       this.renderHUD();
       this.renderDashboard();
       this.openAuthModal('login');
@@ -1150,6 +1175,8 @@
       this.touchHpRegenTimestamp();
       document.getElementById('view-stage').classList.add('hidden');
       document.getElementById('view-dashboard').classList.remove('hidden');
+      this.stageExpanded = false;
+      this.applyStagePresentationState();
       this.renderHUD();
       this.renderDashboard();
     },
@@ -1310,6 +1337,7 @@
       this.renderSkillExercise(unit);
       this.renderBossLobby(unit);
       this.switchStageTab('codex');
+      this.applyStagePresentationState();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
 
@@ -1321,6 +1349,61 @@
       document.getElementById('stage-boss-status').innerHTML = prog.bossCleared
         ? `👾 Boss: <b style="color:var(--emerald)">ปราบแล้ว (${'★'.repeat(prog.stars)})</b>`
         : '👾 Boss: <span style="color:var(--crimson)">ยังไม่ปราบ</span>';
+    },
+
+    applyStagePresentationState() {
+      const stageEl = document.getElementById('view-stage');
+      const isStageOpen = Boolean(stageEl && !stageEl.classList.contains('hidden'));
+      const isExpanded = Boolean(this.stageExpanded && isStageOpen);
+
+      document.body.classList.toggle('stage-teaching-mode', isExpanded);
+      document.body.classList.toggle('stage-zoom-lg', isStageOpen && this.stageFontZoom === 'lg');
+      document.body.classList.toggle('stage-zoom-xl', isStageOpen && this.stageFontZoom === 'xl');
+
+      const expandBtn = document.getElementById('btn-stage-expand');
+      if (expandBtn) {
+        expandBtn.textContent = this.stageExpanded ? '🗗 ย่อหน้าจอ' : '⛶ ขยายเต็มจอ';
+        expandBtn.classList.toggle('px-btn-emerald', Boolean(this.stageExpanded));
+        expandBtn.classList.toggle('px-btn-cyan', !this.stageExpanded);
+      }
+
+      const fontBtn = document.getElementById('btn-stage-font');
+      if (fontBtn) {
+        const zoomLabels = {
+          normal: '🔎 ตัวอักษร: ปกติ',
+          lg: '🔎 ตัวอักษร: ใหญ่',
+          xl: '🔎 ตัวอักษร: ใหญ่มาก'
+        };
+        fontBtn.textContent = zoomLabels[this.stageFontZoom] || zoomLabels.normal;
+      }
+    },
+
+    toggleStageExpand() {
+      soundFX.playSelect();
+      this.stageExpanded = !this.stageExpanded;
+      this.applyStagePresentationState();
+      if (this.stageExpanded) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      this.toast(
+        this.stageExpanded
+          ? '🖥️ ขยายบทเรียนเต็มจอโหมดสอนแล้ว (กด Esc เพื่อย่อ)'
+          : '🗗 กลับสู่มุมมองปกติแล้ว'
+      );
+    },
+
+    cycleStageFontSize() {
+      soundFX.playSelect();
+      const order = ['normal', 'lg', 'xl'];
+      const nextIdx = (order.indexOf(this.stageFontZoom) + 1) % order.length;
+      this.stageFontZoom = order[nextIdx];
+      this.applyStagePresentationState();
+      const toastLabels = {
+        normal: '🔎 ขนาดตัวอักษรบทเรียน: ปกติ',
+        lg: '🔎 ขนาดตัวอักษรบทเรียน: ใหญ่ (เหมาะสำหรับสอนหน้าห้อง)',
+        xl: '🔎 ขนาดตัวอักษรบทเรียน: ใหญ่มาก (ขยายพิเศษชัดเจนสุด)'
+      };
+      this.toast(toastLabels[this.stageFontZoom] || toastLabels.normal);
     },
 
     switchStageTab(tab) {
@@ -1964,7 +2047,7 @@
           `).join('')}
         </div>
         ${facts.length > 0 ? `
-          <div class="pixel-box pixel-box-gold" style="margin-top:16px; padding:16px; background:rgba(245,158,11,0.07);">
+          <div class="pixel-box pixel-box-gold analogy-corner-box" style="margin-top:16px; padding:16px; background:rgba(245,158,11,0.07);">
             <h3 style="color:var(--amber); margin-bottom:10px; font-size:1rem;">💡 เกร็ดความรู้ &amp; เปรียบเทียบให้เข้าใจง่าย (Analogy Corner)</h3>
             <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:#e2e8f0; line-height:1.55;">
               ${facts.map((f) => `<li>${f}</li>`).join('')}
