@@ -687,31 +687,158 @@
         taunt: 'เรียงสีสาย T568B ผิดแม้แต่พินเดียว ไฟ Tester จะไม่มีวันติดครบ 1 ถึง 8!'
       },
       svgDiagram: `
-        <svg viewBox="0 0 640 240" class="pixel-infographic-svg" shape-rendering="crispEdges">
-          <rect width="640" height="240" fill="#0b1224"/>
-          <rect x="8" y="8" width="624" height="224" fill="none" stroke="#14b8a6" stroke-width="4"/>
-          <text x="320" y="34" fill="#5eead4" font-size="14" font-weight="bold" text-anchor="middle">มาตรฐานการเข้าหัวสาย RJ-45 (TIA/EIA-568B)</text>
-          <rect x="70" y="48" width="500" height="92" fill="#111c36" stroke="#94a3b8" stroke-width="2"/>
-          <rect x="92" y="56" width="44" height="54" fill="#ffedd5" stroke="#f97316" stroke-width="3"/><text x="114" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">1 ขาวส้ม</text>
-          <rect x="150" y="56" width="44" height="54" fill="#f97316"/><text x="172" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">2 ส้ม</text>
-          <rect x="208" y="56" width="44" height="54" fill="#dcfce7" stroke="#22c55e" stroke-width="3"/><text x="230" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">3 ขาวเขียว</text>
-          <rect x="266" y="56" width="44" height="54" fill="#2563eb"/><text x="288" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">4 น้ำเงิน</text>
-          <rect x="324" y="56" width="44" height="54" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="346" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">5 ขาวน้ำเงิน</text>
-          <rect x="382" y="56" width="44" height="54" fill="#22c55e"/><text x="404" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">6 เขียว</text>
-          <rect x="440" y="56" width="44" height="54" fill="#fef3c7" stroke="#92400e" stroke-width="3"/><text x="462" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">7 ขาวน้ำตาล</text>
-          <rect x="498" y="56" width="44" height="54" fill="#92400e"/><text x="520" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">8 น้ำตาล</text>
+        <svg viewBox="0 0 640 280" class="pixel-infographic-svg" shape-rendering="crispEdges">
+          <rect width="640" height="280" fill="#0b1224"/>
+          <rect x="8" y="8" width="624" height="264" fill="none" stroke="#14b8a6" stroke-width="4"/>
+          <text x="320" y="30" fill="#5eead4" font-size="13" font-weight="bold" text-anchor="middle">มาตรฐานการเรียงสาย EIA/TIA 568A &amp; 568B (RJ-45) และสายตรง / สายไขว้</text>
 
-          <rect x="30" y="156" width="280" height="58" fill="#111c36" stroke="#38bdf8" stroke-width="2"/>
-          <text x="170" y="177" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">สายตรง (Straight-Through)</text>
-          <text x="170" y="198" fill="#cbd5e1" font-size="11" text-anchor="middle">T568B ↔ T568B (PC ↔ Switch / Router)</text>
+          <!-- EIA/TIA 568A -->
+          <rect x="18" y="40" width="294" height="162" fill="#111c36" stroke="#22c55e" stroke-width="2"/>
+          <text x="165" y="57" fill="#4ade80" font-size="11" font-weight="bold" text-anchor="middle">EIA/TIA 568A (คู่สีเขียวขึ้นพิน 1–2)</text>
 
-          <rect x="330" y="156" width="280" height="58" fill="#111c36" stroke="#f59e0b" stroke-width="2"/>
-          <text x="470" y="177" fill="#f59e0b" font-size="12" font-weight="bold" text-anchor="middle">สายไขว้ (Crossover)</text>
-          <text x="470" y="198" fill="#cbd5e1" font-size="11" text-anchor="middle">T568A ↔ T568B (PC ↔ PC / สลับพิน 1-3, 2-6)</text>
+          <rect x="26" y="66" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="76" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">1</text>
+          <rect x="48" y="67" width="84" height="11" fill="#f8fafc" stroke="#22c55e"/><rect x="49" y="70" width="82" height="5" fill="#22c55e"/><rect x="132" y="68" width="8" height="9" fill="#facc15"/><text x="146" y="76" fill="#e2e8f0" font-size="10">ขาว-เขียว (Green/White)</text>
+
+          <rect x="26" y="82" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="92" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">2</text>
+          <rect x="48" y="83" width="84" height="11" fill="#22c55e"/><rect x="132" y="84" width="8" height="9" fill="#facc15"/><text x="146" y="92" fill="#e2e8f0" font-size="10">เขียว (Green)</text>
+
+          <rect x="26" y="98" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="108" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">3</text>
+          <rect x="48" y="99" width="84" height="11" fill="#f8fafc" stroke="#f97316"/><rect x="49" y="102" width="82" height="5" fill="#f97316"/><rect x="132" y="100" width="8" height="9" fill="#facc15"/><text x="146" y="108" fill="#e2e8f0" font-size="10">ขาว-ส้ม (Orange/White)</text>
+
+          <rect x="26" y="114" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="124" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">4</text>
+          <rect x="48" y="115" width="84" height="11" fill="#2563eb"/><rect x="132" y="116" width="8" height="9" fill="#facc15"/><text x="146" y="124" fill="#e2e8f0" font-size="10">น้ำเงิน (Blue)</text>
+
+          <rect x="26" y="130" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="140" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">5</text>
+          <rect x="48" y="131" width="84" height="11" fill="#f8fafc" stroke="#2563eb"/><rect x="49" y="134" width="82" height="5" fill="#2563eb"/><rect x="132" y="132" width="8" height="9" fill="#facc15"/><text x="146" y="140" fill="#e2e8f0" font-size="10">ขาว-น้ำเงิน (Blue/White)</text>
+
+          <rect x="26" y="146" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="156" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">6</text>
+          <rect x="48" y="147" width="84" height="11" fill="#f97316"/><rect x="132" y="148" width="8" height="9" fill="#facc15"/><text x="146" y="156" fill="#e2e8f0" font-size="10">ส้ม (Orange)</text>
+
+          <rect x="26" y="162" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="172" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">7</text>
+          <rect x="48" y="163" width="84" height="11" fill="#f8fafc" stroke="#92400e"/><rect x="49" y="166" width="82" height="5" fill="#92400e"/><rect x="132" y="164" width="8" height="9" fill="#facc15"/><text x="146" y="172" fill="#e2e8f0" font-size="10">ขาว-น้ำตาล (Brown/White)</text>
+
+          <rect x="26" y="178" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="188" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">8</text>
+          <rect x="48" y="179" width="84" height="11" fill="#92400e"/><rect x="132" y="180" width="8" height="9" fill="#facc15"/><text x="146" y="188" fill="#e2e8f0" font-size="10">น้ำตาล (Brown)</text>
+
+          <!-- EIA/TIA 568B -->
+          <rect x="328" y="40" width="294" height="162" fill="#111c36" stroke="#f97316" stroke-width="2"/>
+          <text x="475" y="57" fill="#fdba74" font-size="11" font-weight="bold" text-anchor="middle">EIA/TIA 568B (นิยมสุด — คู่ส้มขึ้นพิน 1–2)</text>
+
+          <rect x="336" y="66" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="76" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">1</text>
+          <rect x="358" y="67" width="84" height="11" fill="#f8fafc" stroke="#f97316"/><rect x="359" y="70" width="82" height="5" fill="#f97316"/><rect x="442" y="68" width="8" height="9" fill="#facc15"/><text x="456" y="76" fill="#e2e8f0" font-size="10">ขาว-ส้ม (Orange/White)</text>
+
+          <rect x="336" y="82" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="92" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">2</text>
+          <rect x="358" y="83" width="84" height="11" fill="#f97316"/><rect x="442" y="84" width="8" height="9" fill="#facc15"/><text x="456" y="92" fill="#e2e8f0" font-size="10">ส้ม (Orange)</text>
+
+          <rect x="336" y="98" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="108" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">3</text>
+          <rect x="358" y="99" width="84" height="11" fill="#f8fafc" stroke="#22c55e"/><rect x="359" y="102" width="82" height="5" fill="#22c55e"/><rect x="442" y="100" width="8" height="9" fill="#facc15"/><text x="456" y="108" fill="#e2e8f0" font-size="10">ขาว-เขียว (Green/White)</text>
+
+          <rect x="336" y="114" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="124" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">4</text>
+          <rect x="358" y="115" width="84" height="11" fill="#2563eb"/><rect x="442" y="116" width="8" height="9" fill="#facc15"/><text x="456" y="124" fill="#e2e8f0" font-size="10">น้ำเงิน (Blue)</text>
+
+          <rect x="336" y="130" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="140" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">5</text>
+          <rect x="358" y="131" width="84" height="11" fill="#f8fafc" stroke="#2563eb"/><rect x="359" y="134" width="82" height="5" fill="#2563eb"/><rect x="442" y="132" width="8" height="9" fill="#facc15"/><text x="456" y="140" fill="#e2e8f0" font-size="10">ขาว-น้ำเงิน (Blue/White)</text>
+
+          <rect x="336" y="146" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="156" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">6</text>
+          <rect x="358" y="147" width="84" height="11" fill="#22c55e"/><rect x="442" y="148" width="8" height="9" fill="#facc15"/><text x="456" y="156" fill="#e2e8f0" font-size="10">เขียว (Green)</text>
+
+          <rect x="336" y="162" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="172" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">7</text>
+          <rect x="358" y="163" width="84" height="11" fill="#f8fafc" stroke="#92400e"/><rect x="359" y="166" width="82" height="5" fill="#92400e"/><rect x="442" y="164" width="8" height="9" fill="#facc15"/><text x="456" y="172" fill="#e2e8f0" font-size="10">ขาว-น้ำตาล (Brown/White)</text>
+
+          <rect x="336" y="178" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="188" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">8</text>
+          <rect x="358" y="179" width="84" height="11" fill="#92400e"/><rect x="442" y="180" width="8" height="9" fill="#facc15"/><text x="456" y="188" fill="#e2e8f0" font-size="10">น้ำตาล (Brown)</text>
+
+          <!-- Straight-Through and Crossover -->
+          <rect x="18" y="209" width="294" height="55" fill="#111c36" stroke="#38bdf8" stroke-width="2"/>
+          <text x="165" y="227" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">สายตรง (Straight-Through)</text>
+          <text x="165" y="242" fill="#e2e8f0" font-size="9.5" text-anchor="middle">T568B ↔ T568B (หรือ A ↔ A) พิน 1–8 ตรงกัน</text>
+          <text x="165" y="256" fill="#94a3b8" font-size="9" text-anchor="middle">ต่ออุปกรณ์ต่างชนิด: PC ↔ Switch Hub / Router</text>
+
+          <rect x="328" y="209" width="294" height="55" fill="#111c36" stroke="#f59e0b" stroke-width="2"/>
+          <text x="475" y="227" fill="#f59e0b" font-size="11" font-weight="bold" text-anchor="middle">สายไขว้ (Crossover)</text>
+          <text x="475" y="242" fill="#e2e8f0" font-size="9.5" text-anchor="middle">T568A ↔ T568B (สลับพิน TX/RX 1↔3 และ 2↔6)</text>
+          <text x="475" y="256" fill="#94a3b8" font-size="9" text-anchor="middle">ต่ออุปกรณ์ชนิดเดียวกัน: PC ↔ PC / Switch ↔ Switch</text>
         </svg>
       `,
       svgDiagram2: `
-        <svg viewBox="0 0 640 155" class="pixel-infographic-svg" shape-rendering="crispEdges">
+        <svg viewBox="0 0 640 205" class="pixel-infographic-svg" shape-rendering="crispEdges">
+          <rect width="640" height="205" fill="#0b1224"/>
+          <rect x="6" y="6" width="628" height="193" fill="none" stroke="#38bdf8" stroke-width="3"/>
+          <text x="320" y="23" fill="#38bdf8" font-size="11.5" font-weight="bold" text-anchor="middle">เทคโนโลยี LAN (Ethernet • Token Passing • FDDI) และอุปกรณ์เครือข่าย UTP</text>
+
+          <!-- 1) Ethernet Star CSMA/CD -->
+          <rect x="14" y="31" width="198" height="70" fill="#111c36" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="113" y="45" fill="#4ade80" font-size="10" font-weight="bold" text-anchor="middle">1) Ethernet (IEEE 802.3)</text>
+          <line x1="38" y1="68" x2="26" y2="56" stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="38" y1="68" x2="50" y2="56" stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="38" y1="74" x2="38" y2="87" stroke="#4ade80" stroke-width="1.5"/>
+          <rect x="31" y="66" width="14" height="10" fill="#1d4ed8" stroke="#93c5fd"/><text x="38" y="74" fill="#fff" font-size="6.5" text-anchor="middle">SW</text>
+          <rect x="21" y="51" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
+          <rect x="45" y="51" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
+          <rect x="33" y="86" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
+          <text x="61" y="61" fill="#e2e8f0" font-size="9">โปรโตคอล CSMA/CD</text>
+          <text x="61" y="73" fill="#cbd5e1" font-size="8.3">ตรวจสายว่างก่อนส่งข้อมูล</text>
+          <text x="61" y="85" fill="#facc15" font-size="8.3">ชน→สุ่มเวลารอ (Backoff)</text>
+          <text x="61" y="96" fill="#94a3b8" font-size="8">Star ผ่าน Switch ลดการชน</text>
+
+          <!-- 2) Token Passing MAU -->
+          <rect x="221" y="31" width="198" height="70" fill="#111c36" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="320" y="45" fill="#fbbf24" font-size="10" font-weight="bold" text-anchor="middle">2) Token Passing (Bus/Ring)</text>
+          <circle cx="245" cy="73" r="14" fill="none" stroke="#f59e0b" stroke-width="2"/>
+          <rect x="237" y="68" width="16" height="10" fill="#b45309" stroke="#fde047"/><text x="245" y="75" fill="#fff" font-size="6" text-anchor="middle">MAU</text>
+          <rect x="242" y="55" width="6" height="6" fill="#38bdf8"/>
+          <rect x="256" y="70" width="6" height="6" fill="#38bdf8"/>
+          <rect x="242" y="84" width="6" height="6" fill="#38bdf8"/>
+          <text x="268" y="61" fill="#e2e8f0" font-size="9">ส่งสิทธิ์ด้วย Token</text>
+          <text x="268" y="73" fill="#cbd5e1" font-size="8.3">ถือ Token จึงมีสิทธิ์ส่ง</text>
+          <text x="268" y="85" fill="#4ade80" font-size="8.3">ไม่เกิดข้อมูลชนกัน</text>
+          <text x="268" y="96" fill="#94a3b8" font-size="8">ใช้อุปกรณ์ MAU (Ring/Bus)</text>
+
+          <!-- 3) FDDI Dual Ring -->
+          <rect x="428" y="31" width="198" height="70" fill="#111c36" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="527" y="45" fill="#c084fc" font-size="10" font-weight="bold" text-anchor="middle">3) FDDI (Backbone ใยแก้ว)</text>
+          <circle cx="452" cy="73" r="15" fill="none" stroke="#a855f7" stroke-width="2"/>
+          <circle cx="452" cy="73" r="9" fill="none" stroke="#38bdf8" stroke-width="2"/>
+          <rect x="449" y="55" width="6" height="5" fill="#facc15"/>
+          <rect x="449" y="86" width="6" height="5" fill="#facc15"/>
+          <text x="475" y="61" fill="#e2e8f0" font-size="9">โครงสร้าง Dual Ring</text>
+          <text x="475" y="73" fill="#cbd5e1" font-size="8.3">วงแหวนใยแก้ว 2 วง</text>
+          <text x="475" y="85" fill="#4ade80" font-size="8.3">มีเส้นทางสำรองในตัว</text>
+          <text x="475" y="96" fill="#94a3b8" font-size="8">เหมาะเชื่อมสายหลักองค์กร</text>
+
+          <!-- Bottom Left: CAT5e vs CAT6 + PoE / Indoor / Outdoor -->
+          <rect x="14" y="108" width="302" height="84" fill="#111c36" stroke="#14b8a6" stroke-width="1.5"/>
+          <text x="165" y="122" fill="#5eead4" font-size="9.6" font-weight="bold" text-anchor="middle">เปรียบเทียบสาย CAT5e vs CAT6 &amp; Indoor / Outdoor / PoE</text>
+
+          <circle cx="35" cy="147" r="12" fill="#475569" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="31" cy="143" r="2.5" fill="#f97316"/><circle cx="39" cy="143" r="2.5" fill="#22c55e"/>
+          <circle cx="31" cy="151" r="2.5" fill="#3b82f6"/><circle cx="39" cy="151" r="2.5" fill="#a16207"/>
+          <text x="53" y="140" fill="#e2e8f0" font-size="8.6" font-weight="bold">CAT5e: สูงสุด 1 Gbps</text>
+          <text x="53" y="152" fill="#cbd5e1" font-size="7.8">สายสีเทา/ขาว • ไม่มีแกนกลาง</text>
+          <text x="53" y="163" fill="#94a3b8" font-size="7.8">ตีเกลียวน้อย • แกนเล็กกว่า</text>
+
+          <line x1="165" y1="128" x2="165" y2="168" stroke="#334155" stroke-width="1"/>
+
+          <circle cx="185" cy="147" r="12" fill="#1d4ed8" stroke="#38bdf8" stroke-width="2"/>
+          <line x1="185" y1="137" x2="185" y2="157" stroke="#f8fafc" stroke-width="2.5"/>
+          <line x1="175" y1="147" x2="195" y2="147" stroke="#f8fafc" stroke-width="2.5"/>
+          <circle cx="180" cy="142" r="2.2" fill="#f97316"/><circle cx="190" cy="142" r="2.2" fill="#22c55e"/>
+          <circle cx="180" cy="152" r="2.2" fill="#60a5fa"/><circle cx="190" cy="152" r="2.2" fill="#facc15"/>
+          <text x="203" y="140" fill="#38bdf8" font-size="8.6" font-weight="bold">CAT6: สูงสุด 5 Gbps</text>
+          <text x="203" y="152" fill="#bae6fd" font-size="7.8">สายสีฟ้า/น้ำเงิน • แกนพลาสติก (+)</text>
+          <text x="203" y="163" fill="#bae6fd" font-size="7.8">ตีเกลียวถี่ • แกนใหญ่กว่า</text>
+
+          <text x="165" y="183" fill="#facc15" font-size="8" text-anchor="middle">Indoor (ในตึก) | Outdoor (มีลวดสลิง) | PoE (มีสายจ่ายไฟคู่ Switch PoE)</text>
+
+          <!-- Bottom Right: RJ-45, Plug Boot, 3 Tools -->
+          <rect x="324" y="108" width="302" height="84" fill="#111c36" stroke="#f97316" stroke-width="1.5"/>
+          <text x="475" y="122" fill="#fdba74" font-size="9.6" font-weight="bold" text-anchor="middle">อุปกรณ์ RJ-45 • Plug Boot • 3 เครื่องมือเข้า-ตรวจสาย</text>
+          <text x="334" y="139" fill="#e2e8f0" font-size="8.3">• Switch Hub: เลือกตามจำนวนพอร์ต, ฟังก์ชัน, มาตรฐาน</text>
+          <text x="334" y="153" fill="#cbd5e1" font-size="8.3">• หัว RJ-45: CAT6 มี 2 ชิ้น (Pre-Guide Bar) &amp; Pass-Through</text>
+          <text x="334" y="167" fill="#cbd5e1" font-size="8.3">• เต้ารับตัวเมีย (Wall Jack) + ปลอกหุ้ม Plug Boot แยกสี</text>
+          <text x="334" y="182" fill="#4ade80" font-size="8.3" font-weight="bold">• 3 เครื่องมือ: คีมย้ำสาย • Punch-Down • Cable Tester</text>
+        </svg>
+        <svg viewBox="0 0 640 155" class="pixel-infographic-svg" shape-rendering="crispEdges" style="margin:12px auto 0;">
           <rect width="640" height="155" fill="#0b1224"/>
           <rect x="6" y="6" width="628" height="143" fill="none" stroke="#14b8a6" stroke-width="3"/>
           <text x="320" y="26" fill="#5eead4" font-size="12" font-weight="bold" text-anchor="middle">8 ขั้นตอนการเข้าหัวสาย UTP CAT5e กับหัวต่อ RJ-45</text>
@@ -727,35 +854,53 @@
       `,
       codexCards: [
         {
-          title: '1. การรับส่งข้อมูลแบบ Ethernet vs Token Pass',
+          title: '1. เทคโนโลยีเครือข่าย LAN (Ethernet, Token Passing, FDDI)',
           bullets: [
-            '<b>Ethernet (IEEE 802.3)</b>: ใช้กลไก <b>CSMA/CD</b> ตรวจสอบว่าสายสัญญาณว่างก่อนส่งข้อมูล หากเกิดการชนกันจะหยุดรอแล้วสุ่มเวลาส่งใหม่ (ปัจจุบันผ่าน Switch ทำงาน Full-Duplex ไม่มีสัญญาณชน)',
-            '<b>Token Pass</b>: ส่งสัญญาณรหัสสิทธิ์ (<b>Token</b>) วนไปตามลำดับในเครือข่าย (เช่น Ring Topology) เฉพาะเครื่องที่ได้รับ Token เท่านั้นจึงจะมีสิทธิ์ส่งข้อมูล ช่วยป้องกันการชนกันของข้อมูล',
-            '<b>อุปกรณ์ LAN แบบใช้สาย</b>: Switch, การ์ดแลน (NIC), สาย UTP + หัวต่อ RJ-45, Patch Panel, Wall Outlet และ Router'
+            '<b>เครือข่ายเฉพาะที่ (LAN: Local Area Network)</b>: เชื่อมต่อเครื่องคอมพิวเตอร์ระยะใกล้ภายในสำนักงาน/องค์กร (ตั้งแต่ 2 เครื่องขึ้นไป) เทคโนโลยีหลักได้แก่ <b>Ethernet</b>, <b>Token Ring</b> และ <b>FDDI</b>',
+            '<b>1) อีเทอร์เน็ต (Ethernet)</b>: ใช้โปรโตคอล <b>CSMA/CD (Carrier Sense Multiple Access / Collision Detection)</b> ตรวจสอบว่าสายว่างก่อนจึงส่งข้อมูล หากมีเครื่องอื่นส่งพร้อมกันจนชนกันจะหยุดและสุ่มเวลารอ (<b>Random Backoff</b>) แล้วส่งใหม่ ยุคแรกเชื่อมแบบ <b>Bus</b> ต่อมานิยมแบบ <b>Star</b> ผ่าน <b>สวิตช์ฮับ (Switch Hub)</b> เพื่อแก้ปัญหาง่ายและลดการชนกัน (ปัจจุบันทำงานแบบ Full-Duplex)',
+            '<b>2) โทเค็นพาส (Token Passing)</b>: ส่งสัญญาณ <b>Token</b> วนในเครือข่าย เฉพาะเครื่องที่ถือ Token เท่านั้นจึงจะมีสิทธิ์ส่งข้อมูล (แนบข้อมูลไปกับ Token) หากไม่ส่งจะปล่อย Token ให้เครื่องถัดไป จึงไม่เกิดการชนกัน มีทั้งแบบ <b>Token Bus</b> และ <b>Token Ring</b> โดยใช้อุปกรณ์เรียกว่า <b>MAU (Multi Access Unit)</b>',
+            '<b>3) FDDI (Fiber Distribution Data Interface)</b>: ใช้เชื่อมต่อสายสัญญาณหลัก (<b>Backbone</b>) เป็นลักษณะ <b>วงแหวนสองวง (Dual Ring)</b> เพื่อให้มีเส้นทางสำรองกรณีสายหลักมีปัญหา'
           ]
         },
         {
-          title: '2. ตารางมาตรฐานเครือข่ายอีเทอร์เน็ต (IEEE 802.3 ครบ 7 รุ่น)',
+          title: '2. มาตรฐาน IEEE 802.3: ยุคเก่า (10 Mbps) & Fast Ethernet (100 Mbps)',
           bullets: [
-            '<b>10BASE-T</b>: IEEE <b>802.3i</b> | สาย UTP (Cat3/Cat5) | แบบ Baseband (10 Mbps)',
-            '<b>100BASE-TX</b>: IEEE <b>802.3u</b> | สาย UTP (Cat5/Cat5e) | แบบ Baseband (100 Mbps) | <b>100BASE-FX</b>: IEEE <b>802.3u</b> | สาย Fiber Optic (MMF) | Baseband',
-            '<b>1000Base-SX</b>: IEEE <b>802.3z</b> | Fiber Optic (MMF คลื่นสั้น) | <b>1000Base-LX</b>: IEEE <b>802.3z</b> | Fiber Optic (SMF/MMF คลื่นยาว)',
-            '<b>1000Base-T</b>: IEEE <b>802.3ab</b> | สาย UTP (Cat5e/Cat6) | <b>1000Base-LX10</b>: IEEE <b>802.3ah</b> | Fiber Optic (SMF ระยะ 10 กม.) | แบบ Baseband ทั้งหมด'
+            '<b>1) อีเทอร์เน็ตยุคเก่า (Old Ethernet — 10 Mbps, แบบ Baseband)</b>:<ul><li><b>IEEE 802.3 Standard (<code>10Base5</code>)</b>: สายโคแอกเชียลแบบหนา (<b>Thick Coaxial</b>) + หัวต่อ <b>BNC</b>, แบบ <b>Bus</b>, ความเร็ว 10 Mbps, ระยะไม่เกิน <b>500 เมตร</b></li><li><b>IEEE 802.3a (<code>10Base2</code>)</b>: สายโคแอกเชียลแบบบาง (<b>Thin Coaxial</b>) + หัวต่อ <b>BNC</b>, แบบ <b>Bus</b>, ความเร็ว 10 Mbps, ระยะไม่เกิน <b>180 เมตร</b> (ประมาณ 200 ม.)</li><li><b>IEEE 802.3i (<code>10BaseT</code>)</b>: สาย <b>STP หรือ UTP CAT3</b> + หัวต่อ <b>RJ-45</b>, แบบ <b>Star</b>, ระยะไม่เกิน <b>100 เมตร</b> (<b>T = Twist</b> สายตีเกลียว)</li></ul>',
+            '<b>2) Fast Ethernet (IEEE 802.3u — 100 Mbps เร็วกว่าเดิม 10 เท่า, แบบ Baseband)</b>:<ul><li><b><code>100BaseTX</code></b>: สาย <b>STP หรือ UTP CAT5/CAT5e</b> + หัวต่อ <b>RJ-45</b>, แบบ <b>Star Topology</b>, ระยะไม่เกิน <b>100 เมตร</b></li><li><b><code>100BaseFX</code></b>: สายใยแก้วนำแสง (<b>Fiber Optic</b>) + หัวต่อ <b>ST หรือ SC</b>, ส่งได้ไกลกว่า 100BaseTX (นิยมใช้เป็น <b>Backbone</b> แต่ค่าใช้จ่ายสูง)</li></ul>'
           ]
         },
         {
-          title: '3. มาตรฐานการเรียงสาย TIA-568A / TIA-568B และลักษณะการเข้าสาย',
+          title: '3. มาตรฐาน Gigabit Ethernet (1000 Mbps / 1 Gbps)',
           bullets: [
-            '<b>TIA-568A (พิน 1–8)</b>: 1.ขาว-เขียว, 2.เขียว, 3.ขาว-ส้ม, 4.น้ำเงิน, 5.ขาว-น้ำเงิน, 6.ส้ม, 7.ขาว-น้ำตาล, 8.น้ำตาล',
-            '<b>TIA-568B (พิน 1–8 นิยมสุด)</b>: 1.ขาว-ส้ม, 2.ส้ม, 3.ขาว-เขียว, 4.น้ำเงิน, 5.ขาว-น้ำเงิน, 6.เขียว, 7.ขาว-น้ำตาล, 8.น้ำตาล',
-            '<b>ลักษณะการเข้าสาย 2 แบบ</b>: <b>สายตรง (Straight-Through: B–B หรือ A–A)</b> ต่ออุปกรณ์ต่างชนิด (PC ↔ Switch) | <b>สายไขว้ (Crossover: A–B)</b> สลับพิน 1-3, 2-6 ต่ออุปกรณ์ชนิดเดียวกัน (PC ↔ PC)'
+            '<b>IEEE 802.3z (ค.ศ. 1998, <code>1000BASE-X</code> — แบบ Baseband)</b>:<ul><li><b><code>1000Base-SX</code></b>: Fiber Optic แบบ <b>Multimode (คลื่นสั้น)</b> ระยะไม่เกิน <b>220 เมตร</b></li><li><b><code>1000Base-LX</code></b>: Fiber Optic แบบ <b>Multimode</b> ได้ไกลสูงสุด <b>550 เมตร</b> หรือแบบ <b>Single Mode</b> ได้ไกลถึง <b>5 กิโลเมตร</b></li><li><b><code>1000BASE-CX</code></b>: ใช้กับ<b>สายทองแดง</b> ระยะไม่เกิน <b>25 เมตร</b> (ปัจจุบันไม่นิยมใช้งาน)</li></ul>',
+            '<b>IEEE 802.3ab (ค.ศ. 1999, <code>1000Base-T</code>)</b>: ใช้สาย <b>UTP CAT5e หรือ CAT6</b> + หัวต่อ RJ-45, ความเร็ว <b>1 Gbps (1,000 Mbps)</b>, ระยะไม่เกิน <b>100 เมตร</b> (แบบ Baseband)',
+            '<b>IEEE 802.3ah (ค.ศ. 2004, Single Mode Fiber — แบบ Baseband)</b>:<ul><li><b><code>1000BASE-LX10</code></b>: Fiber Optic <b>Single Mode</b> ส่งข้อมูลได้ไกลถึง <b>10 กิโลเมตร</b></li><li><b><code>1000BASE-BX10</code></b>: ส่งได้ไกล <b>10 กิโลเมตร</b> เช่นกัน แต่ใช้ความยาวคลื่นรับ-ส่งต่างกันในสายเดียว (<b>TX ส่ง = 1310 nm</b>, <b>RX รับ = 1490 nm</b>)</li></ul>'
           ]
         },
         {
-          title: '4. 8 ขั้นตอนการเข้าสาย UTP CAT5e กับหัวต่อ RJ-45',
+          title: '4. อุปกรณ์ UTP (1–2): Switch Hub และสาย Indoor / Outdoor / PoE / CAT5e vs CAT6',
           bullets: [
-            '1) ปอกเปลือกหุ้มสาย → 2) คลี่สายออกมา → 3) จัดเรียงสายตามมาตรฐาน (568A/B) → 4) จัดสายให้เรียงชิดกัน',
-            '5) ตัดปลายสายเป็นแนวตรง → 6) สอดเข้าไปในหัวต่อ RJ-45 → 7) ใช้คีมบีบหัวต่อที่เข้าสายให้แน่น → 8) ใช้เครื่องมือตรวจสอบการเข้าสาย (LAN Cable Tester)'
+            '<b>1) สวิตช์ฮับ (Switch Hub)</b>: อุปกรณ์รับส่งข้อมูลระหว่างเครื่องใน LAN มีช่องต่อพอร์ต <b>RJ-45</b> (ใช้งานร่วมกับการ์ดแลน <b>NIC</b>, <b>Patch Panel</b> และ <b>Router</b>) พิจารณาเลือกจาก<b>จำนวนพอร์ต</b>, <b>ฟังก์ชันพิเศษ</b> และ<b>มาตรฐาน Ethernet</b>',
+            '<b>2) ประเภทการใช้งานสาย UTP</b>: <b>Indoor Cable</b> (เดินภายในอาคาร) vs <b>Outdoor Cable</b> (เดินภายนอกอาคาร มี<b>ลวดสลิง</b>ยึดเกาะอาคารเพื่อลดแรงดึงสาย และเปลือกนอกทนทานต่อสภาพแวดล้อม) | <b>สาย UTP แบบ PoE (Power over Ethernet)</b> มีสายจ่ายไฟรวมอยู่ในตัวสาย ต้องใช้ร่วมกับ Switch Hub ที่รองรับ <b>PoE</b>',
+            '<b>เปรียบเทียบสาย CAT5e vs CAT6</b>:<ul><li><b>CAT5e</b>: รองรับความเร็วสูงสุด <b>1 Gbps</b>, สีสายมักเป็น<b>สีเทาและสีขาว</b>, <b>ไม่มี</b>พลาสติกแกนกลาง, แกนทองแดงเล็กกว่า และตีเกลียวถี่<b>น้อยกว่า</b> CAT6</li><li><b>CAT6</b>: รองรับความเร็วสูงสุด <b>5 Gbps</b> (ตามหนังสือเรียน), สีสายมักเป็น<b>สีฟ้าหรือน้ำเงิน</b>, <b>มีพลาสติกแกนกลาง</b>แยกคู่สาย, แกนทองแดงใหญ่กว่า และตีเกลียวถี่<b>มากกว่า</b> CAT5e</li></ul>'
+          ]
+        },
+        {
+          title: '5. อุปกรณ์ UTP (3–5): หัวต่อ RJ-45, Plug Boot และเครื่องมือเข้า-ตรวจสาย',
+          bullets: [
+            '<b>3) หัวต่อสายสัญญาณ RJ-45</b>: หัวสำหรับ CAT5 กับ CAT6 ต่างกัน — หัว RJ-45 ของ <b>CAT6 มี 2 ชิ้น</b> โดยมีตัวพลาสติกช่วยใส่สาย (<b>Pre-Guide Bar</b>)',
+            '<b>แบบ Pass-Through และเต้ารับตัวเมีย</b>: หัวแบบ <b>Pass-Through</b> ให้สายทะลุออกมาที่หัวต่อช่วยให้สอดสายและเข้าหัวสะดวก รวมถึงมี <b>เต้ารับหัวต่อสาย LAN ตัวเมีย (Wall Jack / Outlet)</b> สำหรับจุดต่อผนัง',
+            '<b>4) ปลอกหุ้มหัวต่อสาย (Plug Boot)</b>: ใส่บริเวณขั้วต่อ RJ-45 เพื่อความสวยงาม ป้องกันขาล็อกหัก และสะดวกในการแยกสี/ตรวจสอบสาย (มีหลายแบบและหลายสี)',
+            '<b>5) เครื่องมือเข้าสายและตรวจสอบสาย 3 ชนิด</b>: <b>คีมเข้าหัวสาย (Crimping Tool)</b>, <b>เครื่องมือเข้าสายเต้ารับตัวเมีย (Punch-Down Tool)</b> และ <b>เครื่องมือตรวจสอบสาย (LAN Cable Tester)</b>'
+          ]
+        },
+        {
+          title: '6. การเข้าสาย UTP (EIA/TIA 568A & 568B), สายตรง/ไขว้ และ 8 ขั้นตอน',
+          bullets: [
+            '<b>LAN แบบ Star กับหัว RJ-45</b>: ใช้ Switch Hub เป็นศูนย์กลาง — <code>100Base-TX</code> (100 Mbps) ใช้ <b>UTP CAT5</b>, <code>1000Base-T</code> (1 Gbps) ใช้ <b>UTP CAT5e / CAT6</b>',
+            '<b>EIA/TIA 568A (พิน 1–8)</b>: 1.ขาว-เขียว (Green/White), 2.เขียว (Green), 3.ขาว-ส้ม (Orange/White), 4.น้ำเงิน (Blue), 5.ขาว-น้ำเงิน (Blue/White), 6.ส้ม (Orange), 7.ขาว-น้ำตาล (Brown/White), 8.น้ำตาล (Brown)',
+            '<b>EIA/TIA 568B (พิน 1–8 นิยมสุด)</b>: 1.ขาว-ส้ม (Orange/White), 2.ส้ม (Orange), 3.ขาว-เขียว (Green/White), 4.น้ำเงิน (Blue), 5.ขาว-น้ำเงิน (Blue/White), 6.เขียว (Green), 7.ขาว-น้ำตาล (Brown/White), 8.น้ำตาล (Brown)',
+            '<b>ลักษณะการเข้าสาย &amp; 8 ขั้นตอนเข้าหัว RJ-45</b>: <b>สายตรง (Straight-Through: B–B / A–A)</b> ต่ออุปกรณ์ต่างชนิด (PC ↔ Switch) | <b>สายไขว้ (Crossover: A–B)</b> สลับพิน 1-3, 2-6 ต่ออุปกรณ์ชนิดเดียวกัน (PC ↔ PC) | <b>8 ขั้นตอน</b>: 1) ปอกเปลือกหุ้มสาย → 2) คลี่สายออกมา → 3) จัดเรียงสายตามมาตรฐาน → 4) จัดสายให้เรียงชิดกัน → 5) ตัดปลายสายเป็นแนวตรง → 6) สอดเข้าไปในหัวต่อ → 7) ใช้คีมบีบหัวต่อให้แน่น → 8) ใช้เครื่องมือตรวจสอบการเข้าสาย (Tester)'
           ]
         }
       ],
@@ -2448,7 +2593,9 @@
     4: [
       '🎤 <b>Ethernet (CSMA/CD) vs Token Pass</b>: Ethernet เหมือนห้องประชุมที่ใครเห็นจังหวะว่างก็พูดได้เลย (ถ้าพูดชนกันก็หยุดแล้วค่อยพูดใหม่) ส่วน Token Pass เหมือนส่งไมโครโฟน 1 ตัววนเป็นวงกลม ใครถือไมค์ถึงพูดได้',
       '🔌 <b>ทำไมสายตรงกับสายไขว้ต่างกัน?</b>: อุปกรณ์ต่างชนิด (PC กับ Switch) ช่องส่งกับช่องรับวางสลับรอไว้อยู่แล้วจึงใช้<b>สายตรง</b> แต่ถ้าต่อ PC ชน PC โดยตรง ช่องส่งจะชนช่องส่ง จึงต้องใช้<b>สายไขว้</b>สลับพิน 1-3 และ 2-6!',
-      '📏 <b>กฎ 100 เมตรของสาย UTP</b>: เปรียบเหมือนตะโกนเรียกเพื่อน ยิ่งไกลเสียงยิ่งเบา เกิน 100 เมตรสัญญาณไฟฟ้าจะอ่อนจนข้อมูลเพี้ยน ต้องมี Switch คั่นกลางหรือเปลี่ยนเป็น Fiber Optic'
+      '📏 <b>กฎ 100 เมตรของสาย UTP</b>: เปรียบเหมือนตะโกนเรียกเพื่อน ยิ่งไกลเสียงยิ่งเบา เกิน 100 เมตรสัญญาณไฟฟ้าจะอ่อนจนข้อมูลเพี้ยน ต้องมี Switch คั่นกลางหรือเปลี่ยนเป็น Fiber Optic',
+      '🧱 <b>CAT5e vs CAT6 และสาย PoE</b>: สาย <b>CAT6</b> เหมือนถนนที่มี<b>แท่งแบริเออร์พลาสติกแกนกลาง</b>แยกคู่สายไม่ให้คลื่นรบกวนกัน (Crosstalk) จึงวิ่งได้ถึง 5 Gbps (ตามตำรา) เร็วกว่า CAT5e (1 Gbps) ส่วนสาย <b>PoE</b> เหมือนสายชาร์จที่ส่งทั้งข้อมูลและไฟฟ้าไปในสายเส้นเดียว (ใช้คู่กับ Switch PoE)',
+      '🌈 <b>หัว RJ-45 2 ชิ้น, Pass-Through และ 1000BASE-BX10</b>: หัว CAT6 ที่มี <b>Pre-Guide Bar</b> เหมือนหวีจัดระเบียบสายก่อนย้ำหัว ส่วนหัว <b>Pass-Through</b> ยอมให้สายทะลุปลายหัวต่อเพื่อเช็กสีให้ชัวร์ก่อนตัด ขณะที่ <b>1000BASE-BX10</b> เหมือนไฟจราจรคนละสีสวนทางกันในเส้นเดียว (ส่ง <b>1310 nm</b> / รับ <b>1490 nm</b>) ได้ไกลถึง 10 กม.!'
     ],
     5: [
       '🏎️ <b>Wi-Fi 2.4 GHz vs 5 GHz</b>: 2.4 GHz เหมือนเสียงเบสทุ้ม ๆ ทะลุกำแพงไปได้ไกลแต่ช่องจราจรแน่น ส่วน 5 GHz เหมือนทางด่วนหลายเลน วิ่งเร็วมากแต่ทะลุกำแพงหนาได้สั้นกว่า',
