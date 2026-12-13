@@ -74,6 +74,9 @@
     teacherActiveTab: 'students',
     teacherStudentFilter: '',
     teacherStudentRoomFilter: 'all',
+    teacherUnitScoreSearch: '',
+    teacherUnitScoreRoom: 'all',
+    teacherUnitScoreUnit: 'all',
     teacherGradeCfg: {
       mode: 'raw80_plus_aff20',
       includePendingAuto: true,
@@ -1167,6 +1170,9 @@
       this.lockedUnits = [];
       this.finalExamLocked = false;
       this.teacherActiveTab = 'students';
+      this.teacherUnitScoreSearch = '';
+      this.teacherUnitScoreRoom = 'all';
+      this.teacherUnitScoreUnit = 'all';
       this.state = createDefaultState();
       this.closeModal('modal-profile');
       this.closeModal('modal-teacher');
@@ -5500,7 +5506,7 @@
         ? FirebaseService.getActiveConfigInfo()
         : { mode: 'local', projectId: '', source: 'none' };
 
-      const validTabs = ['students', 'skills', 'locks', 'questions', 'settings'];
+      const validTabs = ['students', 'units', 'skills', 'locks', 'questions', 'settings'];
       const activeTab = validTabs.includes(this.teacherActiveTab) ? this.teacherActiveTab : 'students';
       this.teacherActiveTab = activeTab;
       const pendingSkillCount = (this.teacherSkillSubmissions || []).filter((s) => s && s.status === 'submitted').length;
@@ -5522,6 +5528,9 @@
           <div class="teacher-tabs-bar" role="tablist">
             <button id="teacher-tab-btn-students" type="button" class="teacher-tab-btn ${activeTab === 'students' ? 'active' : ''}" onclick="App.switchTeacherTab('students')">
               👥 นักเรียน &amp; ตัดเกรด
+            </button>
+            <button id="teacher-tab-btn-units" type="button" class="teacher-tab-btn ${activeTab === 'units' ? 'active' : ''}" onclick="App.switchTeacherTab('units')">
+              📊 คะแนนรายหน่วย
             </button>
             <button id="teacher-tab-btn-skills" type="button" class="teacher-tab-btn ${activeTab === 'skills' ? 'active' : ''}" onclick="App.switchTeacherTab('skills')">
               📋 ตรวจใบงาน <span id="teacher-tab-badge-skills" class="teacher-tab-badge ${pendingSkillCount > 0 ? '' : 'hidden'}">${pendingSkillCount}</span>
@@ -5576,7 +5585,41 @@
             </div>
           </div>
 
-          <!-- TAB 2: SKILL WORKSHEETS -->
+          <!-- TAB 2: PER-UNIT SCORE BREAKDOWN -->
+          <div id="teacher-panel-units" class="teacher-tab-panel ${activeTab === 'units' ? '' : 'hidden'}">
+            <div class="pixel-box pixel-box-cyan" style="padding:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h4 style="color:var(--cyan); margin:0;">📊 คะแนนนักศึกษาแยกรายหน่วย (Unit 01 – Unit 10)</h4>
+                ${canManageQuestions ? `
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="px-btn px-btn-sm" onclick="App.reloadTeacherStudentsUI()">🔄 โหลดใหม่</button>
+                    <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.exportTeacherUnitScoresCSV()">📥 ส่งออกคะแนนรายหน่วย (.CSV)</button>
+                  </div>
+                ` : ''}
+              </div>
+              ${!canManageQuestions ? `
+                <div class="teacher-lock-box">
+                  🔒 <b>ล็อกสิทธิ์สำหรับครูผู้สอนเท่านั้น</b> — เฉพาะบัญชีครูที่มี Custom Claim <code>teacher: true</code> จึงจะดูคะแนนนักศึกษาแยกรายหน่วยได้
+                </div>
+              ` : `
+                <div style="display:grid; grid-template-columns:1fr 140px 230px; gap:8px; margin-bottom:10px;">
+                  <input id="teacher-unit-search" class="px-input" value="${this.escHtml(this.teacherUnitScoreSearch || '')}" placeholder="🔍 ค้นหา รหัสนักศึกษา / ชื่อ / ห้อง..." oninput="App.filterTeacherUnitScores()" />
+                  <select id="teacher-unit-room" class="px-select" onchange="App.filterTeacherUnitScores()">
+                    <option value="all" ${this.teacherUnitScoreRoom === 'all' ? 'selected' : ''}>ทุกห้อง</option>
+                    ${[...new Set((this.teacherStudentsList || []).map((s) => s.classRoom).filter(Boolean))].sort().map((rm) => `<option value="${this.escHtml(rm)}" ${this.teacherUnitScoreRoom === rm ? 'selected' : ''}>${this.escHtml(rm)}</option>`).join('')}
+                  </select>
+                  <select id="teacher-unit-select" class="px-select" onchange="App.filterTeacherUnitScores()">
+                    <option value="all" ${this.teacherUnitScoreUnit === 'all' ? 'selected' : ''}>ภาพรวมทุกหน่วย (U01–U10)</option>
+                    ${GameData.UNITS.map((u) => `<option value="${u.id}" ${String(this.teacherUnitScoreUnit) === String(u.id) ? 'selected' : ''}>บทที่ ${u.id}: ${this.escHtml(u.title)}</option>`).join('')}
+                  </select>
+                </div>
+                <div id="teacher-unit-summary" class="unit-summary-strip" style="margin-bottom:10px;"></div>
+                <div id="teacher-unit-scores-wrap" style="max-height:55vh; overflow:auto;"></div>
+              `}
+            </div>
+          </div>
+
+          <!-- TAB 3: SKILL WORKSHEETS -->
           <div id="teacher-panel-skills" class="teacher-tab-panel ${activeTab === 'skills' ? '' : 'hidden'}">
             <div class="pixel-box pixel-box-cyan" style="padding:14px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -5734,12 +5777,13 @@
         this.renderTeacherUnitLocks();
         this.renderTeacherGradeControls();
         this.renderTeacherStudentsTable();
+        this.renderTeacherUnitScoresTable();
       }
       document.getElementById('modal-teacher').classList.remove('hidden');
     },
 
     switchTeacherTab(tabId) {
-      const validTabs = ['students', 'skills', 'locks', 'questions', 'settings'];
+      const validTabs = ['students', 'units', 'skills', 'locks', 'questions', 'settings'];
       const target = validTabs.includes(tabId) ? tabId : 'students';
       soundFX.playSelect();
       this.teacherActiveTab = target;
@@ -5749,6 +5793,362 @@
         if (btn) btn.classList.toggle('active', t === target);
         if (panel) panel.classList.toggle('hidden', t !== target);
       });
+    },
+
+    filterTeacherUnitScores() {
+      this.teacherUnitScoreSearch = document.getElementById('teacher-unit-search')?.value || '';
+      this.teacherUnitScoreRoom = document.getElementById('teacher-unit-room')?.value || 'all';
+      this.teacherUnitScoreUnit = document.getElementById('teacher-unit-select')?.value || 'all';
+      this.renderTeacherUnitScoresTable();
+    },
+
+    selectTeacherUnitScoreView(unitVal) {
+      soundFX.playSelect();
+      this.teacherUnitScoreUnit = String(unitVal || 'all');
+      const sel = document.getElementById('teacher-unit-select');
+      if (sel) sel.value = this.teacherUnitScoreUnit;
+      this.renderTeacherUnitScoresTable();
+    },
+
+    getFilteredUnitScoreStudents() {
+      const q = (this.teacherUnitScoreSearch || '').trim().toLowerCase();
+      const rFilter = this.teacherUnitScoreRoom || 'all';
+      return (this.teacherStudentsList || [])
+        .filter((s) => {
+          if (this.isTeacherRow(s)) return false;
+          if (rFilter !== 'all' && String(s.classRoom || '') !== String(rFilter)) return false;
+          if (!q) return true;
+          return String(s.studentId || '').toLowerCase().includes(q)
+            || String(s.name || '').toLowerCase().includes(q)
+            || String(s.classRoom || '').toLowerCase().includes(q);
+        })
+        .sort((a, b) => {
+          const rmCmp = String(a.classRoom || '').localeCompare(String(b.classRoom || ''), 'th', { numeric: true });
+          if (rmCmp !== 0) return rmCmp;
+          return String(a.studentId || '').localeCompare(String(b.studentId || ''), 'en', { numeric: true });
+        });
+    },
+
+    getStudentUnitBreakdown(student, unitId) {
+      const uNum = Number(unitId);
+      const stState = (student && student.state && typeof student.state === 'object') ? student.state : null;
+      const upMap = (stState && stState.unitProgress && typeof stState.unitProgress === 'object')
+        ? stState.unitProgress
+        : ((student && student.unitProgress && typeof student.unitProgress === 'object') ? student.unitProgress : {});
+      const up = upMap[uNum] || upMap[String(uNum)] || {};
+
+      const labCleared = Boolean(up.labCleared);
+      const bossCleared = Boolean(up.bossCleared);
+      const bossScore = Math.max(0, Math.min(100, Math.round(Number(up.bestScore) || 0)));
+      const stars = Math.max(0, Math.min(3, Math.round(Number(up.stars) || 0)));
+
+      const uid = String((student && student.uid) || '').trim();
+      const sidLower = String((student && (student.studentId || (stState && stState.profile && stState.profile.studentId))) || '').trim().toLowerCase();
+      const subs = Array.isArray(this.teacherSkillSubmissions) ? this.teacherSkillSubmissions : [];
+      let sub = null;
+      if (uid) {
+        sub = subs.find((s) => s && Number(s.unitId) === uNum && String(s.uid || '') === uid) || null;
+      }
+      if (!sub && sidLower) {
+        sub = subs.find((s) => s && Number(s.unitId) === uNum && String(s.studentId || '').trim().toLowerCase() === sidLower) || null;
+      }
+
+      const skillMax = 10;
+      let skillStatus = 'none';
+      let skillScore = 0;
+      if (sub && sub.status === 'graded' && typeof sub.teacherScore === 'number' && sub.teacherScore >= 0) {
+        skillStatus = 'graded';
+        skillScore = Math.max(0, Math.min(10, Math.round(Number(sub.teacherScore) || 0)));
+      } else if (sub && sub.status === 'submitted') {
+        skillStatus = 'submitted';
+        skillScore = Math.max(0, Math.min(10, Math.round((Number(sub.autoScore) || 0) / 10)));
+      }
+
+      const includePending = !this.teacherGradeCfg || this.teacherGradeCfg.includePendingAuto !== false;
+      const skillCounted = skillStatus === 'graded' || (skillStatus === 'submitted' && includePending) ? skillScore : 0;
+      const labPts = labCleared ? 10 : 0;
+      const bossPts = Math.round(bossScore * 10) / 100;
+      const unitScore30 = Math.round((labPts + bossPts + skillCounted) * 100) / 100;
+      const unitPct = Math.round((unitScore30 / 30) * 100);
+
+      let cellState = 'empty';
+      if (labCleared && bossCleared) {
+        cellState = 'done';
+      } else if (labCleared || bossCleared || bossScore > 0 || skillStatus !== 'none') {
+        cellState = 'partial';
+      }
+
+      return {
+        unitId: uNum,
+        labCleared,
+        bossCleared,
+        bossScore,
+        stars,
+        skillScore,
+        skillMax,
+        skillStatus,
+        unitScore30,
+        unitPct,
+        cellState
+      };
+    },
+
+    renderTeacherUnitScoresTable() {
+      const summaryEl = document.getElementById('teacher-unit-summary');
+      const wrap = document.getElementById('teacher-unit-scores-wrap');
+      if (!wrap) return;
+
+      const students = this.getFilteredUnitScoreStudents();
+      const unitFilter = String(this.teacherUnitScoreUnit || 'all');
+
+      if (students.length === 0) {
+        if (summaryEl) {
+          summaryEl.innerHTML = `<div class="unit-summary-card"><div style="font-size:0.78rem; color:var(--text-muted);">จำนวนนักศึกษา</div><b style="font-size:1.1rem;">0 คน</b></div>`;
+        }
+        wrap.innerHTML = `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:0.85rem;">ไม่พบรายชื่อนักศึกษาตามเงื่อนไขที่เลือก (ระบบข้ามบัญชีครูอัตโนมัติ)</div>`;
+        return;
+      }
+
+      if (unitFilter === 'all') {
+        let allClearedStudents = 0;
+        let totalLabsCleared = 0;
+        let totalBossScoreSum = 0;
+        const unitCount = GameData.UNITS.length || 10;
+
+        const matrixRows = students.map((s) => {
+          const unitData = GameData.UNITS.map((u) => this.getStudentUnitBreakdown(s, u.id));
+          const bossClearedCount = unitData.filter((d) => d.bossCleared).length;
+          const labClearedCount = unitData.filter((d) => d.labCleared).length;
+          if (bossClearedCount >= unitCount && labClearedCount >= unitCount) allClearedStudents += 1;
+          totalLabsCleared += labClearedCount;
+          totalBossScoreSum += unitData.reduce((acc, d) => acc + d.bossScore, 0);
+          return { student: s, unitData, bossClearedCount };
+        });
+
+        const avgLabs = (totalLabsCleared / students.length).toFixed(1);
+        const avgBossPct = (totalBossScoreSum / (students.length * unitCount)).toFixed(1);
+
+        if (summaryEl) {
+          summaryEl.innerHTML = `
+            <div class="unit-summary-card">
+              <div style="font-size:0.75rem; color:var(--text-muted);">👥 จำนวนนักศึกษา</div>
+              <b style="font-size:1.05rem; color:var(--cyan);">${students.length} คน</b>
+            </div>
+            <div class="unit-summary-card">
+              <div style="font-size:0.75rem; color:var(--text-muted);">🏆 ผ่านครบทุกหน่วย (Lab+Boss)</div>
+              <b style="font-size:1.05rem; color:var(--emerald);">${allClearedStudents} คน</b>
+            </div>
+            <div class="unit-summary-card">
+              <div style="font-size:0.75rem; color:var(--text-muted);">🔬 เฉลี่ยผ่านห้อง Lab</div>
+              <b style="font-size:1.05rem; color:var(--amber);">${avgLabs} / ${unitCount} หน่วย</b>
+            </div>
+            <div class="unit-summary-card">
+              <div style="font-size:0.75rem; color:var(--text-muted);">⚔️ เฉลี่ยคะแนนดวลบอส</div>
+              <b style="font-size:1.05rem; color:var(--violet);">${avgBossPct}%</b>
+            </div>
+          `;
+        }
+
+        wrap.innerHTML = `
+          <table class="pixel-table unit-matrix-table" style="font-size:0.76rem;">
+            <thead>
+              <tr>
+                <th>รหัส / ชื่อ-สกุล / ห้อง</th>
+                ${GameData.UNITS.map((u) => `
+                  <th style="cursor:pointer;" title="คลิกเพื่อดูรายละเอียดบทที่ ${u.id}: ${this.escHtml(u.title)}" onclick="App.selectTeacherUnitScoreView(${u.id})">
+                    U${u.id} 🔎
+                  </th>
+                `).join('')}
+                <th>ผ่าน (ด่าน)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${matrixRows.map(({ student, unitData, bossClearedCount }) => `
+                <tr>
+                  <td style="text-align:left; min-width:170px;">
+                    <div><code>${this.escHtml(student.studentId)}</code> <span style="font-size:0.72rem; color:var(--text-muted);">(${this.escHtml(student.classRoom)})</span></div>
+                    <div style="font-weight:700;">${this.escHtml(student.name)}</div>
+                  </td>
+                  ${unitData.map((d) => {
+                    const skillMini = d.skillStatus === 'graded'
+                      ? ` | 📝${d.skillScore}`
+                      : (d.skillStatus === 'submitted' ? ` | 📝${d.skillScore}*` : '');
+                    const tip = `U${d.unitId} — Lab: ${d.labCleared ? 'ผ่าน' : 'ยังไม่ผ่าน'} | Boss: ${d.bossScore}% (${d.stars}★) | ใบงาน: ${d.skillStatus === 'graded' ? `${d.skillScore}/10` : (d.skillStatus === 'submitted' ? `รอตรวจ (Auto ${d.skillScore}/10)` : 'ยังไม่ส่ง')} • คลิกเพื่อดูรายละเอียดหน่วยนี้`;
+                    return `
+                      <td>
+                        <button type="button" class="unit-cell-pill unit-cell-${d.cellState}" title="${this.escHtml(tip)}" onclick="App.selectTeacherUnitScoreView(${d.unitId})">
+                          <div>${d.labCleared ? '✓' : '–'} ${d.bossScore}%</div>
+                          ${skillMini ? `<div style="font-size:0.68rem; opacity:0.9;">${skillMini.slice(3)}</div>` : ''}
+                        </button>
+                      </td>
+                    `;
+                  }).join('')}
+                  <td style="font-weight:700; white-space:nowrap;">${bossClearedCount}/${unitCount}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:6px;">
+            💡 คำอธิบายตาราง: ช่องแต่ละหน่วยแสดง <b>Lab (✓/–) + คะแนน Boss (%)</b> และคะแนนใบงานด้านล่าง (<code>*</code> = รอครูตรวจ) • คลิกที่หัวตาราง <b>U1–U10</b> หรือช่องคะแนนเพื่อดูรายละเอียดเจาะจงหน่วยนั้นได้ทันที
+          </div>
+        `;
+        return;
+      }
+
+      // Single-unit detail view ('1'..'10')
+      const uId = Number(unitFilter);
+      const unitObj = GameData.UNITS.find((u) => Number(u.id) === uId) || { id: uId, code: `UNIT ${String(uId).padStart(2, '0')}`, title: '' };
+      const detailRows = students.map((s) => ({ student: s, d: this.getStudentUnitBreakdown(s, uId) }));
+
+      const labPassed = detailRows.filter((r) => r.d.labCleared).length;
+      const bossPassed = detailRows.filter((r) => r.d.bossCleared).length;
+      const skillSubmitted = detailRows.filter((r) => r.d.skillStatus !== 'none').length;
+      const avgBoss = (detailRows.reduce((acc, r) => acc + r.d.bossScore, 0) / detailRows.length).toFixed(1);
+      const avgSkill = (detailRows.reduce((acc, r) => acc + (r.d.skillStatus !== 'none' ? r.d.skillScore : 0), 0) / detailRows.length).toFixed(1);
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div class="unit-summary-card">
+            <div style="font-size:0.75rem; color:var(--text-muted);">🔬 ผ่านห้อง Lab</div>
+            <b style="font-size:1.02rem; color:var(--emerald);">${labPassed} / ${detailRows.length} คน</b>
+          </div>
+          <div class="unit-summary-card">
+            <div style="font-size:0.75rem; color:var(--text-muted);">⚔️ ปราบ Boss แล้ว</div>
+            <b style="font-size:1.02rem; color:var(--cyan);">${bossPassed} / ${detailRows.length} คน</b>
+          </div>
+          <div class="unit-summary-card">
+            <div style="font-size:0.75rem; color:var(--text-muted);">📝 ส่งใบงานแบบฝึกทักษะ</div>
+            <b style="font-size:1.02rem; color:var(--amber);">${skillSubmitted} / ${detailRows.length} คน</b>
+          </div>
+          <div class="unit-summary-card">
+            <div style="font-size:0.75rem; color:var(--text-muted);">📈 เฉลี่ย Boss / แบบฝึก</div>
+            <b style="font-size:1.02rem; color:var(--violet);">Boss ${avgBoss}% | ใบงาน ${avgSkill}/10</b>
+          </div>
+          <div style="display:flex; align-items:center;">
+            <button type="button" class="px-btn px-btn-sm" onclick="App.selectTeacherUnitScoreView('all')">⬅️ กลับภาพรวม 10 หน่วย</button>
+          </div>
+        `;
+      }
+
+      wrap.innerHTML = `
+        <div style="font-size:0.84rem; font-weight:700; color:var(--amber); margin-bottom:6px;">
+          📌 รายละเอียดคะแนน ${this.escHtml(unitObj.code)}: ${this.escHtml(unitObj.title)}
+        </div>
+        <table class="pixel-table unit-matrix-table" style="font-size:0.8rem;">
+          <thead>
+            <tr>
+              <th>รหัส</th>
+              <th>ชื่อ-สกุล</th>
+              <th>ห้อง</th>
+              <th>🔬 แล็บ</th>
+              <th>⚔️ บอส (%)</th>
+              <th>⭐ ดาว</th>
+              <th>📝 แบบฝึกทักษะ</th>
+              <th>📊 สรุปหน่วยนี้</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${detailRows.map(({ student, d }) => {
+              const skillText = d.skillStatus === 'graded'
+                ? `<b style="color:var(--emerald);">${d.skillScore}/${d.skillMax}</b> <span style="font-size:0.72rem;">(ตรวจแล้ว)</span>`
+                : (d.skillStatus === 'submitted'
+                  ? `<b style="color:var(--amber);">${d.skillScore}/${d.skillMax}</b> <span style="font-size:0.72rem;">(รอตรวจ Auto)</span>`
+                  : `<span style="color:var(--text-muted);">ยังไม่ส่ง (0/10)</span>`);
+              return `
+                <tr>
+                  <td><code>${this.escHtml(student.studentId)}</code></td>
+                  <td style="text-align:left; font-weight:700;">${this.escHtml(student.name)}</td>
+                  <td>${this.escHtml(student.classRoom)}</td>
+                  <td>${d.labCleared ? '<span style="color:var(--emerald); font-weight:700;">✔ ผ่าน (10)</span>' : '<span style="color:var(--text-muted);">– ยังไม่ผ่าน (0)</span>'}</td>
+                  <td><b>${d.bossScore}%</b> ${d.bossCleared ? '<span style="color:var(--emerald);">✔</span>' : ''}</td>
+                  <td style="color:var(--amber);">${'★'.repeat(d.stars)}${'☆'.repeat(3 - d.stars)}</td>
+                  <td>${skillText}</td>
+                  <td>
+                    <span class="unit-cell-pill unit-cell-${d.cellState}">
+                      ${this.formatScoreNum(d.unitScore30)}/30 (${d.unitPct}%)
+                    </span>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    },
+
+    exportTeacherUnitScoresCSV() {
+      const students = this.getFilteredUnitScoreStudents();
+      const rFilter = this.teacherUnitScoreRoom || 'all';
+      const roomLabel = rFilter !== 'all' ? rFilter : 'ทุกห้อง';
+      const unitFilter = String(this.teacherUnitScoreUnit || 'all');
+
+      if (students.length === 0) {
+        alert(`ไม่พบข้อมูลนักศึกษาสำหรับส่งออกคะแนนรายหน่วย (${roomLabel})`);
+        return;
+      }
+
+      let header = [];
+      let rows = [];
+      let scopeTag = 'AllUnits';
+
+      if (unitFilter === 'all') {
+        header = ['No', 'StudentID', 'Name', 'ClassRoom'];
+        GameData.UNITS.forEach((u) => {
+          header.push(`U${u.id}_Lab`, `U${u.id}_BossPct`, `U${u.id}_Skill10`);
+        });
+        header.push('UnitsBossCleared');
+
+        rows = students.map((s, idx) => {
+          const cols = [
+            idx + 1,
+            `"${String(s.studentId || '').replace(/"/g, '""')}"`,
+            `"${String(s.name || '').replace(/"/g, '""')}"`,
+            `"${String(s.classRoom || '').replace(/"/g, '""')}"`
+          ];
+          let cleared = 0;
+          GameData.UNITS.forEach((u) => {
+            const d = this.getStudentUnitBreakdown(s, u.id);
+            if (d.bossCleared) cleared += 1;
+            cols.push(d.labCleared ? 10 : 0, d.bossScore, d.skillStatus === 'none' ? 0 : d.skillScore);
+          });
+          cols.push(`${cleared}/${GameData.UNITS.length}`);
+          return cols.join(',');
+        });
+      } else {
+        const uId = Number(unitFilter);
+        scopeTag = `Unit${uId}`;
+        header = ['No', 'StudentID', 'Name', 'ClassRoom', 'Unit', 'LabCleared', 'BossCleared', 'BossScorePct', 'Stars', 'SkillScore10', 'SkillStatus', 'UnitTotal30', 'UnitPct'];
+        rows = students.map((s, idx) => {
+          const d = this.getStudentUnitBreakdown(s, uId);
+          return [
+            idx + 1,
+            `"${String(s.studentId || '').replace(/"/g, '""')}"`,
+            `"${String(s.name || '').replace(/"/g, '""')}"`,
+            `"${String(s.classRoom || '').replace(/"/g, '""')}"`,
+            `UNIT ${uId}`,
+            d.labCleared ? 'PASS' : 'PENDING',
+            d.bossCleared ? 'PASS' : 'PENDING',
+            d.bossScore,
+            d.stars,
+            d.skillStatus === 'none' ? 0 : d.skillScore,
+            d.skillStatus,
+            this.formatScoreNum(d.unitScore30),
+            `${d.unitPct}%`
+          ].join(',');
+        });
+      }
+
+      const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeRoom = roomLabel.replace(/[\\/:*?"<>|\s]+/g, '-');
+      a.download = `NetQuest_UnitScores_${scopeTag}_${safeRoom}_${todayKey()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      soundFX.playCoin();
+      this.toast(`📥 ส่งออกคะแนนรายหน่วย (${scopeTag} • ${roomLabel}: ${students.length} คน) เรียบร้อย!`);
     },
 
     filterTeacherSkills() {
@@ -5783,6 +6183,7 @@
         this.teacherSkillSubmissions = await FirebaseService.fetchAllSkillSubmissionsForTeacher();
         this.renderTeacherSkillsTable();
         this.renderTeacherStudentsTable();
+        this.renderTeacherUnitScoresTable();
         this.toast('🔄 โหลดใบงานแบบฝึกทักษะล่าสุดแล้ว');
       }
     },
@@ -5936,6 +6337,7 @@
       }
       this.renderTeacherSkillsTable();
       this.renderTeacherStudentsTable();
+      this.renderTeacherUnitScoresTable();
       soundFX.playPowerUp();
       this.toast(`✅ บันทึกคะแนน ${res.teacherScore}/10 เรียบร้อยและส่งกลับหน้าแบบฝึกทักษะนักศึกษาแล้ว!`);
     },
@@ -6789,6 +7191,7 @@
       if (global.FirebaseService) {
         this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
         this.renderTeacherStudentsTable();
+        this.renderTeacherUnitScoresTable();
         this.toast('🔄 โหลดรายชื่อและ EXP นักศึกษาล่าสุดแล้ว');
       }
     },
@@ -6830,6 +7233,7 @@
         this.renderDashboard();
       }
       this.renderTeacherStudentsTable();
+      this.renderTeacherUnitScoresTable();
       soundFX.playPowerUp();
       this.toast(mode === 'full'
         ? `🧹 ล้างสถิติทุกอย่างของ ${target.name} (${target.studentId}) เรียบร้อย!`
@@ -6886,6 +7290,7 @@
         this.renderTeacherSkillsTable();
       }
       this.renderTeacherStudentsTable();
+      this.renderTeacherUnitScoresTable();
 
       if (res.failCount === 0) {
         soundFX.playPowerUp();
@@ -6907,6 +7312,7 @@
       this.teacherStudentsList = (this.teacherStudentsList || []).filter((s) => s.uid !== uid);
       this.syncLocalLeaderboardAfterTeacherEdit([], studentId);
       this.renderTeacherStudentsTable();
+      this.renderTeacherUnitScoresTable();
       soundFX.playSelect();
       this.toast(`🗑️ ลบข้อมูลของ ${studentId} ออกจากฐานข้อมูลแล้ว`);
     },
