@@ -352,25 +352,6 @@
               localDirty = true;
             }
           }
-          const remoteBadges = docData && docData.state && Array.isArray(docData.state.badges)
-            ? docData.state.badges
-            : null;
-          if (remoteBadges) {
-            const hadGrade4 = this.state.badges.includes('grade4_sure');
-            const hasGrade4 = remoteBadges.includes('grade4_sure');
-            if (hadGrade4 !== hasGrade4) {
-              if (hasGrade4) {
-                this.state.badges.push('grade4_sure');
-                soundFX.playLevelUp();
-                this.toast('🎉 ครูผู้สอนมอบเหรียญตราพิเศษ "🎓 เกรด4 แน่นอน" ให้คุณแล้ว!');
-              } else {
-                this.state.badges = this.state.badges.filter((id) => id !== 'grade4_sure');
-              }
-              localDirty = true;
-              this.renderHUD();
-              this.renderDashboard();
-            }
-          }
           if (localDirty) {
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
           }
@@ -479,6 +460,13 @@
       }
     },
 
+    sanitizeBadges(badgesArr) {
+      if (!Array.isArray(badgesArr)) return [];
+      const validIds = new Set((global.GameData && Array.isArray(GameData.BADGES) ? GameData.BADGES : []).map((b) => b.id));
+      if (validIds.size === 0) return [...new Set(badgesArr)];
+      return [...new Set(badgesArr.filter((id) => validIds.has(id)))];
+    },
+
     applyLoadedState(loadedState, fallbackStudentId = '', fallbackProfileMeta = null) {
       const def = createDefaultState();
       if (loadedState && typeof loadedState === 'object') {
@@ -503,7 +491,7 @@
             shield: Number(loadedState.inventory?.shield ?? def.inventory.shield)
           },
           equipment: Array.isArray(loadedState.equipment) ? [...loadedState.equipment] : [],
-          badges: Array.isArray(loadedState.badges) ? [...loadedState.badges] : [],
+          badges: this.sanitizeBadges(loadedState.badges),
           unitProgress: mergedUnits,
           daily: { ...def.daily, ...(loadedState.daily || {}) },
           arcadeHighScore: loadedState.arcadeHighScore,
@@ -551,7 +539,7 @@
         level: current.level,
         xp: this.state.xp,
         unitsCleared: cleared,
-        badgeCount: this.state.badges.length,
+        badgeCount: this.sanitizeBadges(this.state.badges).length,
         arcadeHighScore: this.state.arcadeHighScore || 0,
         updatedAt: todayKey()
       };
@@ -797,8 +785,6 @@
       document.getElementById('hud-level').textContent = `LV.${current.level}`;
       const teacherBadge = document.getElementById('hud-teacher-badge');
       if (teacherBadge) teacherBadge.classList.toggle('hidden', !this.isTeacher);
-      const grade4Badge = document.getElementById('hud-grade4-badge');
-      if (grade4Badge) grade4Badge.classList.toggle('hidden', !this.state.badges.includes('grade4_sure'));
       const teacherMenuBtn = document.getElementById('btn-teacher-menu');
       const isCloud = global.FirebaseService && FirebaseService.isCloud();
       if (teacherMenuBtn) teacherMenuBtn.classList.toggle('hidden', isCloud ? !this.isTeacher : false);
@@ -4377,7 +4363,7 @@
                     </div>
                   </td>
                   <td>${this.escHtml(r.studentId)}</td>
-                  <td>${this.escHtml(r.name)}${r.hasGrade4Badge ? ' <span class="grade4-pill" style="margin-left:4px;">🎓 เกรด4 แน่นอน</span>' : ''}</td>
+                  <td>${this.escHtml(r.name)}</td>
                   <td>${this.escHtml(r.classRoom)}</td>
                   <td><b style="color:var(--amber);">🏆 ${r.arcadeHighScore || 0}</b></td>
                 </tr>
@@ -4554,8 +4540,7 @@
         level: current.level,
         xp: this.state.xp,
         unitsCleared: cleared,
-        badgeCount: this.state.badges.length,
-        hasGrade4Badge: this.state.badges.includes('grade4_sure'),
+        badgeCount: this.sanitizeBadges(this.state.badges).length,
         arcadeHighScore: this.state.arcadeHighScore || 0,
         updatedAt: todayKey()
       };
@@ -4607,7 +4592,7 @@
                     </div>
                   </td>
                   <td>${this.escHtml(r.studentId)}</td>
-                  <td>${this.escHtml(r.name)}${r.hasGrade4Badge ? ' <span class="grade4-pill" style="margin-left:4px;">🎓 เกรด4 แน่นอน</span>' : ''}</td>
+                  <td>${this.escHtml(r.name)}</td>
                   <td>${this.escHtml(r.classRoom)}</td>
                   <td>LV.${r.level}</td>
                   <td><b>${r.xp}</b></td>
@@ -5578,7 +5563,6 @@
                 <h4 style="color:var(--amber); margin:0;">👥 จัดการนักเรียน, ตัดเกรด 100 คะแนน, จิตพิสัย 20 คะแนน และล้างสถิติ</h4>
                 ${canManageQuestions ? `
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <span id="teacher-grade4-counter" class="grade4-pill">🎓 เกรด4 แน่นอน: 0 คน</span>
                     <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetAllStudentsUI('exp')" title="รีเซ็ต EXP นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🔄 รีเซ็ต EXP ทั้งหมด</button>
                     <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetAllStudentsUI('coins')" title="รีเซ็ตเหรียญ BitCoins นักศึกษาทั้งหมด (ตามห้อง/รายการที่กรอง ไม่รวมบัญชีครู)">🪙 รีเซ็ตเหรียญทั้งหมด</button>
                     <button id="btn-reset-all-full" class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetAllStudentsUI('full')" title="ล้างสถิติทุกอย่างของนักศึกษาทั้งห้อง/ตามที่กรอง (XP, เลเวล, เหรียญ, อุปกรณ์, ด่าน 1-10, ไฟนอล, จิตพิสัย, เหรียญตรา, Arcade และใบงานแบบฝึกทักษะ — ไม่รวมบัญชีครู)">🧹 ล้างสถิติทุกอย่าง (ทุกห้อง)</button>
@@ -6672,12 +6656,6 @@
       }
 
       const allList = this.teacherStudentsList || [];
-      const grade4Count = allList.filter((s) => this.studentHasBadge(s, 'grade4_sure')).length;
-      const counterEl = document.getElementById('teacher-grade4-counter');
-      if (counterEl) {
-        counterEl.textContent = `🎓 เกรด4 แน่นอน: ${grade4Count} / ${allList.length} คน`;
-      }
-
       const q = (this.teacherStudentFilter || '').trim().toLowerCase();
       const rFilter = this.teacherStudentRoomFilter || 'all';
       const roomScopeLabel = rFilter !== 'all' ? rFilter : (q ? 'ตามที่ค้นหา' : 'ทุกห้อง');
@@ -6774,8 +6752,10 @@
           <tbody>
             ${filtered.map((s) => {
               const coins = (s.state && typeof s.state.coins === 'number') ? s.state.coins : 0;
-              const hasG4 = this.studentHasBadge(s, 'grade4_sure');
               const isRowT = this.isTeacherRow(s);
+              const cleanBadgeCount = (s.state && Array.isArray(s.state.badges))
+                ? this.sanitizeBadges(s.state.badges).length
+                : Math.min(GameData.BADGES.length, Number(s.badgeCount) || 0);
               const safeUid = this.escHtml(String(s.uid || '').replace(/['"\\]/g, ''));
               const safeSid = this.escHtml(String(s.studentId || '').replace(/['"\\]/g, ''));
               const safeName = this.escHtml(String(s.name || '').replace(/['"\\]/g, ''));
@@ -6789,9 +6769,8 @@
                 <td style="text-align:left; min-width:150px;">
                   <div style="font-weight:700;">${this.escHtml(s.name)} ${isRowT ? '<span class="teacher-badge">👑 ครู</span>' : ''}</div>
                   <div style="font-size:0.72rem; color:var(--text-muted);">
-                    LV.${s.level || 1} (${s.xp || 0} XP) • 🪙 ${coins} • 🏅 ${s.badgeCount || 0}/${GameData.BADGES.length}
+                    LV.${s.level || 1} (${s.xp || 0} XP) • 🪙 ${coins} • 🏅 ${cleanBadgeCount}/${GameData.BADGES.length}
                   </div>
-                  ${hasG4 ? '<div style="margin-top:2px;"><span class="grade4-pill">🎓 เกรด4 แน่นอน</span></div>' : ''}
                 </td>
                 <td style="white-space:nowrap;">${this.escHtml(s.classRoom)}</td>
                 <td><b>${this.formatScoreNum(bd.skillRaw100)}</b>/100</td>
@@ -6813,10 +6792,6 @@
                 <td><span class="grade-pill ${bd.gradeInfo.cls}" title="${bd.gradeInfo.label}">${bd.gradeInfo.grade}</span></td>
                 <td style="white-space:nowrap;">
                   <button class="px-btn px-btn-amber px-btn-sm" onclick="App.printIndividualStudentGradeReport('${safeUid}')" title="พิมพ์ใบรายงานผลคะแนนและเกรดรายบุคคล (PDF A4)">🖨️ ใบเกรด</button>
-                  ${hasG4
-                    ? `<button class="px-btn px-btn-violet px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', false)" title="คลิกเพื่อถอนเหรียญตรา เกรด4 แน่นอน">🎓 ถอนเกรด4</button>`
-                    : `<button class="px-btn px-btn-emerald px-btn-sm" onclick="App.toggleStudentGrade4BadgeUI('${safeUid}', true)" title="มอบเหรียญตรา เกรด4 แน่นอน ให้นักศึกษาคนนี้">🎓 +เกรด4</button>`
-                  }
                   <button class="px-btn px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
                   <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
                   <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'full')" title="ล้างสถิติทุกอย่างของนักศึกษาคนนี้ (XP, เลเวล, เหรียญ 0, อุปกรณ์, ด่าน 1-10, ไฟนอล, จิตพิสัย, เหรียญตรา, Arcade และใบงาน)">🧹 ล้างสถิติ</button>
@@ -7161,7 +7136,7 @@
           const sidLower = String(doc.studentId).toLowerCase();
           const idx = list.findIndex((x) => String(x.studentId || '').toLowerCase() === sidLower);
           if (idx >= 0) {
-            const badgesArr = (doc.state && Array.isArray(doc.state.badges)) ? doc.state.badges : [];
+            const badgesArr = (doc.state && Array.isArray(doc.state.badges)) ? this.sanitizeBadges(doc.state.badges) : [];
             list[idx] = {
               ...list[idx],
               name: doc.name || list[idx].name,
@@ -7171,8 +7146,7 @@
               level: doc.level || 1,
               xp: doc.xp || 0,
               unitsCleared: doc.unitsCleared || 0,
-              badgeCount: typeof doc.badgeCount === 'number' ? doc.badgeCount : badgesArr.length,
-              hasGrade4Badge: badgesArr.includes('grade4_sure'),
+              badgeCount: badgesArr.length || Math.min(GameData.BADGES.length, Number(doc.badgeCount) || 0),
               arcadeHighScore: doc.arcadeHighScore || 0,
               updatedAt: doc.updatedAt || todayKey()
             };
@@ -7180,41 +7154,6 @@
         });
         localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
       } catch (e) { /* ignore */ }
-    },
-
-    async toggleStudentGrade4BadgeUI(uid, grant) {
-      const target = (this.teacherStudentsList || []).find((s) => s.uid === uid);
-      if (!target) return;
-      const shouldGrant = Boolean(grant);
-      const confirmMsg = shouldGrant
-        ? `ยืนยันมอบเหรียญตรา "🎓 เกรด4 แน่นอน" ให้กับ "${target.name}" (${target.studentId}) หรือไม่?`
-        : `ยืนยันถอนเหรียญตรา "🎓 เกรด4 แน่นอน" ออกจาก "${target.name}" (${target.studentId}) หรือไม่?`;
-      if (!confirm(confirmMsg)) return;
-
-      const res = await FirebaseService.setStudentBadge(target, 'grade4_sure', shouldGrant, createDefaultState());
-      if (!res.ok) {
-        soundFX.playPlayerHurt();
-        alert(res.error || 'ไม่สามารถอัปเดตเหรียญตราได้');
-        return;
-      }
-
-      const idx = this.teacherStudentsList.findIndex((s) => s.uid === uid);
-      if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
-      this.syncLocalLeaderboardAfterTeacherEdit([res.updatedDoc]);
-      if (uid === this.currentUid) {
-        this.applyLoadedState(res.updatedDoc.state, res.updatedDoc.studentId);
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); } catch (e) { /* ignore */ }
-        this.renderHUD();
-        this.renderDashboard();
-      }
-      this.renderTeacherStudentsTable();
-      if (shouldGrant) {
-        soundFX.playLevelUp();
-        this.toast(`🎓 มอบเหรียญตรา "เกรด4 แน่นอน" ให้ ${target.name} (${target.studentId}) เรียบร้อย!`);
-      } else {
-        soundFX.playSelect();
-        this.toast(`↩️ ถอนเหรียญตรา "เกรด4 แน่นอน" จาก ${target.name} (${target.studentId}) แล้ว`);
-      }
     },
 
     async reloadTeacherStudentsUI() {
@@ -7232,7 +7171,7 @@
       if (!target) return;
       const curCoins = (target.state && typeof target.state.coins === 'number') ? target.state.coins : 0;
       const label = mode === 'full'
-        ? `⚠️ ยืนยันล้างสถิติทุกอย่างของ "${target.name}" (${target.studentId})?\n\nจะถูกล้างทั้งหมด:\n• XP เป็น 0 และเลเวลกลับเป็น LV.1\n• เหรียญ BitCoins เป็น 0 🪙 และอุปกรณ์สวมใส่ทั้งหมด\n• ความคืบหน้า Lab / Boss / ดาว ทั้ง 10 หน่วย\n• เหรียญตราทั้งหมด (0/${GameData.BADGES.length}) รวมถึงเกรด4 แน่นอน\n• สถิติ Arcade และใบงานแบบฝึกทักษะที่ส่งไว้ทั้งหมด\n\n(บัญชีเข้าสู่ระบบ ชื่อ-นามสกุล และห้องเรียนจะยังคงอยู่)`
+        ? `⚠️ ยืนยันล้างสถิติทุกอย่างของ "${target.name}" (${target.studentId})?\n\nจะถูกล้างทั้งหมด:\n• XP เป็น 0 และเลเวลกลับเป็น LV.1\n• เหรียญ BitCoins เป็น 0 🪙 และอุปกรณ์สวมใส่ทั้งหมด\n• ความคืบหน้า Lab / Boss / ดาว ทั้ง 10 หน่วย\n• เหรียญตราทั้งหมด (0/${GameData.BADGES.length})\n• สถิติ Arcade และใบงานแบบฝึกทักษะที่ส่งไว้ทั้งหมด\n\n(บัญชีเข้าสู่ระบบ ชื่อ-นามสกุล และห้องเรียนจะยังคงอยู่)`
         : (mode === 'coins'
           ? `รีเซ็ตเหรียญ BitCoins ของ "${target.name}" (${target.studentId}) จาก ${curCoins} 🪙 ให้กลับเป็น 0 🪙 หรือไม่?`
           : `รีเซ็ต EXP ของ "${target.name}" (${target.studentId}) จาก ${target.xp || 0} XP ให้กลับเป็น 0 XP (LV.1) หรือไม่?`);

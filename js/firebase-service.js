@@ -561,7 +561,6 @@
           snap.forEach((doc) => {
             const d = doc.data();
             if (d && d.studentId) {
-              const badgesArr = (d.state && Array.isArray(d.state.badges)) ? d.state.badges : [];
               list.push({
                 name: d.name || d.studentId,
                 studentId: d.studentId,
@@ -571,7 +570,6 @@
                 xp: d.xp || 0,
                 unitsCleared: d.unitsCleared || 0,
                 badgeCount: d.badgeCount || 0,
-                hasGrade4Badge: badgesArr.includes('grade4_sure'),
                 arcadeHighScore: d.arcadeHighScore || 0,
                 updatedAt: d.updatedAt || ''
               });
@@ -591,10 +589,8 @@
       const accounts = this.getLocalAccounts();
       Object.values(accounts).forEach((acc) => {
         if (acc && acc.summary && acc.summary.studentId) {
-          const badgesArr = (acc.state && Array.isArray(acc.state.badges)) ? acc.state.badges : [];
           map.set(String(acc.summary.studentId).toLowerCase(), {
-            ...acc.summary,
-            hasGrade4Badge: badgesArr.includes('grade4_sure')
+            ...acc.summary
           });
         }
       });
