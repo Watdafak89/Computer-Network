@@ -28,18 +28,14 @@
       .replace(/[^a-zA-Z0-9_-]/g, '');
   }
 
-  function studentIdToEmailForSlot(cleanId, slot = 0) {
-    const trimmed = String(cleanId || '').trim();
-    if (trimmed.includes('@')) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed.toLowerCase() : null;
-    }
-    const base = sanitizeStudentId(trimmed).toLowerCase();
-    if (!base || base.length < 4) return null;
-    return slot > 0 ? `${base}_v${slot}@student.netquest.local` : `${base}@student.netquest.local`;
-  }
-
   function studentIdToEmail(studentId) {
-    return studentIdToEmailForSlot(studentId, 0);
+    const trimmed = String(studentId || '').trim();
+    if (trimmed.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      return trimmed.toLowerCase();
+    }
+    const clean = sanitizeStudentId(trimmed);
+    if (clean.length < 4) return null;
+    return `${clean.toLowerCase()}@student.netquest.local`;
   }
 
   function parseFirebaseConfigInput(rawText) {
@@ -224,20 +220,6 @@
     },
 
     /* ---------------- AUTHENTICATION ---------------- */
-    async getAccountDirectory(studentId) {
-      if (!this.isCloud()) return null;
-      const raw = String(studentId || '').trim();
-      if (!raw || raw.includes('@')) return null;
-      const key = sanitizeStudentId(raw).toLowerCase();
-      if (!key || key.length < 4 || key.length > 40) return null;
-      try {
-        const snap = await this.db.collection('accountDirectory').doc(key).get();
-        return snap.exists ? snap.data() : null;
-      } catch (err) {
-        return null;
-      }
-    },
-
     onAuthReady(callback) {
       if (this.authUnsubscribe) {
         this.authUnsubscribe();
@@ -257,7 +239,6 @@
             return;
           }
           const emailPrefix = (user.email || '').split('@')[0];
-          const baseId = emailPrefix.replace(/_v\d+$/, '');
           let isTeacher = false;
           try {
             const tokenRes = await user.getIdTokenResult(true);
@@ -269,24 +250,14 @@
             } catch (e2) { /* ignore */ }
           }
 
-          if (!isTeacher && baseId) {
-            const dir = await this.getAccountDirectory(baseId);
-            if (dir && (dir.status === 'deleted' || (dir.activeUid && dir.activeUid !== user.uid))) {
-              try { await this.auth.signOut(); } catch (e) { /* ignore */ }
-              try { sessionStorage.removeItem('netquest_tab_authed_v1'); } catch (e) { /* ignore */ }
-              callback(null);
-              return;
-            }
-          }
-
           try {
             const snap = await this.db.collection('students').doc(user.uid).get();
             if (snap.exists) {
               const doc = snap.data();
-              const resolvedState = extractStateWithProfile(doc, user, baseId);
+              const resolvedState = extractStateWithProfile(doc, user, emailPrefix);
               callback({
                 uid: user.uid,
-                studentId: doc.studentId || baseId,
+                studentId: doc.studentId || emailPrefix,
                 isTeacher,
                 state: resolvedState
               });
@@ -305,9 +276,9 @@
 
           callback({
             uid: user.uid,
-            studentId: baseId,
+            studentId: emailPrefix,
             isTeacher,
-            state: extractStateWithProfile(backupState ? { state: backupState } : null, user, baseId)
+            state: extractStateWithProfile(backupState ? { state: backupState } : null, user, emailPrefix)
           });
         });
         return;
@@ -388,13 +359,7 @@
         this._authBusy = true;
         let createdUser = null;
         try {
-          const dir = await this.getAccountDirectory(cleanId);
-          const slot = (dir && typeof dir.authSlot === 'number') ? dir.authSlot : 0;
-          const slotEmail = studentIdToEmailForSlot(cleanId, slot);
-          if (!slotEmail) {
-            return { ok: false, error: 'รหัสนักศึกษาต้องมีตัวอักษรหรือตัวเลขอย่างน้อย 4 หลัก' };
-          }
-          const cred = await this.auth.createUserWithEmailAndPassword(slotEmail, password);
+          const cred = await this.auth.createUserWithEmailAndPassword(email, password);
           createdUser = cred.user;
           const uid = cred.user.uid;
           try {
@@ -407,15 +372,6 @@
             createdAtServer: global.firebase.firestore.FieldValue.serverTimestamp(),
             updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
           });
-          if (dir && dir.status === 'deleted' && slot >= 1) {
-            await this.db.collection('accountDirectory').doc(cleanId.toLowerCase()).update({
-              studentId: dir.studentId || cleanId,
-              authSlot: slot,
-              activeUid: uid,
-              status: 'active',
-              updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
-            });
-          }
           localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(stateToSave));
           try { sessionStorage.setItem('netquest_tab_authed_v1', '1'); } catch (e) { /* ignore */ }
           return { ok: true, uid, studentId: cleanId, isTeacher: false, state: stateToSave };
@@ -451,9 +407,8 @@
 
     async loginStudent({ studentId, password }) {
       const rawInput = String(studentId || '').trim();
-      const isRawEmail = rawInput.includes('@');
-      let email = studentIdToEmailForSlot(rawInput, 0);
-      const cleanId = isRawEmail ? rawInput.split('@')[0] : sanitizeStudentId(rawInput);
+      const email = studentIdToEmail(rawInput);
+      const cleanId = rawInput.includes('@') ? rawInput.split('@')[0] : sanitizeStudentId(rawInput);
       if (!email) {
         return { ok: false, error: 'กรุณากรอกรหัสนักศึกษาหรืออีเมลครูผู้สอนให้ถูกต้อง' };
       }
@@ -464,21 +419,6 @@
       if (this.isCloud()) {
         this._authBusy = true;
         try {
-          let dir = null;
-          if (!isRawEmail) {
-            dir = await this.getAccountDirectory(cleanId);
-            if (dir && dir.status === 'deleted') {
-              return {
-                ok: false,
-                error: 'บัญชีรหัสนักศึกษานี้ถูกลบการลงทะเบียนโดยครูผู้สอนแล้ว กรุณากดแท็บ "ลงทะเบียนนักศึกษาใหม่" เพื่อสมัครใหม่'
-              };
-            }
-            const slot = (dir && typeof dir.authSlot === 'number') ? dir.authSlot : 0;
-            email = studentIdToEmailForSlot(cleanId, slot);
-            if (!email) {
-              return { ok: false, error: 'กรุณากรอกรหัสนักศึกษาหรืออีเมลครูผู้สอนให้ถูกต้อง' };
-            }
-          }
           const cred = await this.auth.signInWithEmailAndPassword(email, password);
           const uid = cred.user.uid;
           let isTeacher = false;
@@ -486,41 +426,17 @@
             const tokenRes = await cred.user.getIdTokenResult(true);
             isTeacher = Boolean(tokenRes && tokenRes.claims && tokenRes.claims.teacher === true);
           } catch (e) { /* ignore */ }
-
-          if (!isTeacher) {
-            const userEmailLower = String(cred.user.email || '').toLowerCase();
-            if (isRawEmail && userEmailLower.endsWith('@student.netquest.local')) {
-              const baseId = userEmailLower.split('@')[0].replace(/_v\d+$/, '');
-              dir = await this.getAccountDirectory(baseId);
-            }
-            if (dir && dir.status === 'deleted') {
-              try { await this.auth.signOut(); } catch (e) { /* ignore */ }
-              return {
-                ok: false,
-                error: 'บัญชีรหัสนักศึกษานี้ถูกลบการลงทะเบียนโดยครูผู้สอนแล้ว กรุณากดแท็บ "ลงทะเบียนนักศึกษาใหม่" เพื่อสมัครใหม่'
-              };
-            }
-            if (dir && dir.activeUid && dir.activeUid !== uid) {
-              try { await this.auth.signOut(); } catch (e) { /* ignore */ }
-              return {
-                ok: false,
-                error: 'บัญชีรหัสนักศึกษานี้มีการเปลี่ยนรหัสผ่านโดยครูผู้สอนแล้ว กรุณาเข้าสู่ระบบด้วยรหัสนักศึกษาและรหัสผ่านใหม่'
-              };
-            }
-          }
-
           let docData = null;
           try {
             const snap = await this.db.collection('students').doc(uid).get();
             if (snap.exists) docData = snap.data();
           } catch (e) { /* handled below */ }
-          const displayStudentId = (docData && docData.studentId) || cleanId.replace(/_v\d+$/, '');
-          let resolvedState = extractStateWithProfile(docData, cred.user, displayStudentId);
+          let resolvedState = extractStateWithProfile(docData, cred.user, (docData && docData.studentId) || cleanId);
           if (!resolvedState) {
             try {
               const rawBak = localStorage.getItem(LOCAL_BACKUP_PREFIX + uid);
               if (rawBak) {
-                resolvedState = extractStateWithProfile({ state: JSON.parse(rawBak) }, cred.user, displayStudentId);
+                resolvedState = extractStateWithProfile({ state: JSON.parse(rawBak) }, cred.user, cleanId);
               }
             } catch (e) { /* ignore */ }
           }
@@ -528,7 +444,7 @@
           return {
             ok: true,
             uid,
-            studentId: displayStudentId,
+            studentId: (docData && docData.studentId) || cleanId,
             isTeacher,
             state: resolvedState
           };
@@ -1106,6 +1022,151 @@
       return { ok: true, granted: shouldGrant, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
     },
 
+    async setStudentAffectiveScore(targetDoc, score, freshDefaultState) {
+      if (!targetDoc || !targetDoc.uid) {
+        return { ok: false, error: 'ไม่พบข้อมูลบัญชีนักศึกษา' };
+      }
+
+      const uid = targetDoc.uid;
+      const numVal = Number(score);
+      const cleanScore = Number.isFinite(numVal)
+        ? Math.round(Math.max(0, Math.min(20, numVal)) * 100) / 100
+        : 0;
+
+      const buildUpdatedPayload = (sourceDoc) => {
+        const oldState = (sourceDoc && sourceDoc.state && typeof sourceDoc.state === 'object') ? sourceDoc.state : {};
+        const oldProf = (oldState.profile && typeof oldState.profile === 'object') ? oldState.profile : {};
+
+        const preservedProfile = {
+          name: String(oldProf.name || sourceDoc.name || sourceDoc.studentId || 'ผู้เรียน'),
+          studentId: String(oldProf.studentId || sourceDoc.studentId || ''),
+          classRoom: String(oldProf.classRoom || sourceDoc.classRoom || '-'),
+          heroClass: String(oldProf.heroClass || sourceDoc.heroClass || 'paladin'),
+          created: true
+        };
+
+        const existingBadges = Array.isArray(oldState.badges) ? [...oldState.badges] : [];
+        const mergedUnits = { ...freshDefaultState.unitProgress };
+        if (oldState.unitProgress && typeof oldState.unitProgress === 'object') {
+          for (let i = 1; i <= 10; i++) {
+            const rawU = oldState.unitProgress[i] || oldState.unitProgress[String(i)];
+            if (rawU && typeof rawU === 'object') {
+              mergedUnits[i] = { ...freshDefaultState.unitProgress[i], ...rawU };
+            }
+          }
+        }
+        mergedUnits[10] = {
+          ...(mergedUnits[10] || freshDefaultState.unitProgress[10]),
+          affectiveScore: cleanScore
+        };
+
+        const updatedState = {
+          profile: preservedProfile,
+          xp: Math.max(0, Math.round(Number(typeof oldState.xp === 'number' ? oldState.xp : (sourceDoc.xp || 0)))),
+          coins: Math.max(0, Math.round(Number(typeof oldState.coins === 'number' ? oldState.coins : freshDefaultState.coins))),
+          hp: Math.max(0, Math.round(Number(typeof oldState.hp === 'number' ? oldState.hp : freshDefaultState.hp))),
+          inventory: {
+            potion: Number(oldState.inventory?.potion ?? freshDefaultState.inventory.potion),
+            analyzer: Number(oldState.inventory?.analyzer ?? freshDefaultState.inventory.analyzer),
+            clock: Number(oldState.inventory?.clock ?? freshDefaultState.inventory.clock),
+            shield: Number(oldState.inventory?.shield ?? freshDefaultState.inventory.shield)
+          },
+          equipment: Array.isArray(oldState.equipment) ? [...oldState.equipment] : [],
+          badges: existingBadges,
+          unitProgress: mergedUnits,
+          daily: { ...freshDefaultState.daily, ...(oldState.daily || {}) },
+          arcadeHighScore: Math.max(0, Math.round(Number(typeof oldState.arcadeHighScore === 'number' ? oldState.arcadeHighScore : (sourceDoc.arcadeHighScore || 0)))),
+          crt: Boolean(oldState.crt)
+        };
+
+        const clearedUnits = Object.values(updatedState.unitProgress).filter((u) => u && u.bossCleared).length;
+        const updatedSummary = {
+          studentId: preservedProfile.studentId,
+          name: preservedProfile.name,
+          classRoom: preservedProfile.classRoom,
+          heroClass: preservedProfile.heroClass,
+          level: Math.max(1, Math.min(10, Number(sourceDoc.level || 1))),
+          xp: updatedState.xp,
+          unitsCleared: Math.max(0, Math.min(10, clearedUnits || Number(sourceDoc.unitsCleared || 0))),
+          badgeCount: existingBadges.length,
+          arcadeHighScore: updatedState.arcadeHighScore,
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+
+        return { updatedState, updatedSummary };
+      };
+
+      if (this.isCloud()) {
+        const user = this.auth && this.auth.currentUser;
+        if (!user) return { ok: false, error: 'กรุณาเข้าสู่ระบบด้วยบัญชีครูผู้สอนก่อน' };
+        try {
+          const tokenRes = await user.getIdTokenResult();
+          if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
+            return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่บันทึกคะแนนจิตพิสัยได้' };
+          }
+          const snap = await this.db.collection('students').doc(uid).get();
+          const latestDoc = snap.exists ? { uid, ...snap.data() } : targetDoc;
+          const { updatedState, updatedSummary } = buildUpdatedPayload(latestDoc);
+
+          await this.db.collection('students').doc(uid).set({
+            uid,
+            ...updatedSummary,
+            state: updatedState,
+            updatedAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          try {
+            localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+          } catch (e) { /* ignore */ }
+          return { ok: true, score: cleanScore, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
+        } catch (err) {
+          return { ok: false, error: translateFirebaseError(err) };
+        }
+      }
+
+      // Local Mode
+      const key = sanitizeStudentId(targetDoc.studentId || uid.replace(/^local_/, '')).toLowerCase();
+      const accounts = this.getLocalAccounts();
+      if (!accounts[key]) {
+        return { ok: false, error: 'ไม่พบบัญชีนักศึกษาในเครื่องนี้' };
+      }
+      const latestDoc = { uid, ...(accounts[key].summary || {}), state: accounts[key].state || null };
+      const { updatedState, updatedSummary } = buildUpdatedPayload(latestDoc);
+      accounts[key].summary = updatedSummary;
+      accounts[key].state = updatedState;
+      this.saveLocalAccounts(accounts);
+      try {
+        localStorage.setItem(LOCAL_BACKUP_PREFIX + uid, JSON.stringify(updatedState));
+      } catch (e) { /* ignore */ }
+      return { ok: true, score: cleanScore, updatedDoc: { uid, ...updatedSummary, state: updatedState } };
+    },
+
+    async setAllStudentsAffectiveScore(studentDocs, score, createFreshStateFn) {
+      const list = Array.isArray(studentDocs) ? studentDocs : [];
+      const numVal = Number(score);
+      const cleanScore = Number.isFinite(numVal)
+        ? Math.round(Math.max(0, Math.min(20, numVal)) * 100) / 100
+        : 0;
+      let successCount = 0;
+      let failCount = 0;
+      const updatedMap = {};
+      const chunkSize = 5;
+      for (let i = 0; i < list.length; i += chunkSize) {
+        const chunk = list.slice(i, i + chunkSize);
+        const results = await Promise.all(
+          chunk.map((doc) => this.setStudentAffectiveScore(doc, cleanScore, createFreshStateFn()))
+        );
+        results.forEach((res) => {
+          if (res.ok && res.updatedDoc) {
+            successCount++;
+            updatedMap[res.updatedDoc.uid] = res.updatedDoc;
+          } else {
+            failCount++;
+          }
+        });
+      }
+      return { ok: failCount === 0, successCount, failCount, score: cleanScore, updatedMap };
+    },
+
     subscribeStudentDoc(uid, callback) {
       if (this._unsubStudentDoc) {
         try { this._unsubStudentDoc(); } catch (e) { /* ignore */ }
@@ -1128,347 +1189,6 @@
         try { this._unsubStudentDoc(); } catch (e) { /* ignore */ }
         this._unsubStudentDoc = null;
       }
-    },
-
-    async resetStudentPasswordByTeacher(targetDoc, newPassword) {
-      if (!targetDoc || !targetDoc.uid) {
-        return { ok: false, error: 'ไม่พบข้อมูลบัญชีนักศึกษา' };
-      }
-      const cleanPass = String(newPassword || '');
-      if (cleanPass.length < 6) {
-        return { ok: false, error: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' };
-      }
-
-      if (this.isCloud()) {
-        const currentUser = this.auth && this.auth.currentUser;
-        if (!currentUser) {
-          return { ok: false, error: 'กรุณาเข้าสู่ระบบด้วยบัญชีครูผู้สอนก่อน' };
-        }
-        if (currentUser.uid === targetDoc.uid) {
-          return { ok: false, error: 'ไม่สามารถรีเซ็ตรหัสผ่านบัญชีครูผู้สอนที่กำลังใช้งานอยู่ได้' };
-        }
-        try {
-          const tokenRes = await currentUser.getIdTokenResult();
-          if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
-            return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่รีเซ็ตรหัสผ่านได้' };
-          }
-        } catch (e) {
-          return { ok: false, error: 'ไม่สามารถตรวจสอบสิทธิ์ครูผู้สอนได้' };
-        }
-
-        const oldUid = targetDoc.uid;
-        const rawSid = String(targetDoc.studentId || '').trim();
-        if (rawSid.includes('@')) {
-          return { ok: false, error: 'ไม่สามารถรีเซ็ตรหัสผ่านบัญชีอีเมลภายนอกผ่านเมนูนี้ได้ กรุณาใช้สคริปต์ Admin CLI' };
-        }
-        const cleanId = sanitizeStudentId(rawSid).toLowerCase().slice(0, 40);
-        if (!cleanId || cleanId.length < 4) {
-          return { ok: false, error: 'รหัสนักศึกษาไม่ถูกต้อง ไม่สามารถรีเซ็ตรหัสผ่านได้' };
-        }
-        if (!this.activeConfig || !this.activeConfig.apiKey || !this.activeConfig.projectId) {
-          return { ok: false, error: 'ไม่พบข้อมูลตั้งค่า Firebase สำหรับสร้างรหัสผ่านใหม่' };
-        }
-
-        const dir = await this.getAccountDirectory(cleanId);
-        let nextSlot = ((dir && typeof dir.authSlot === 'number') ? dir.authSlot : 0) + 1;
-        if (nextSlot > 100) {
-          return { ok: false, error: 'บัญชีนี้ถูกรีเซ็ตครบจำนวนครั้งสูงสุดแล้ว กรุณาใช้สคริปต์ Admin CLI' };
-        }
-
-        const secAppName = 'netquest_reset_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-        const secApp = global.firebase.initializeApp(this.activeConfig, secAppName);
-        let createdSecUser = null;
-        let firestoreCommitted = false;
-
-        try {
-          const secAuth = secApp.auth();
-          try {
-            await secAuth.setPersistence(global.firebase.auth.Auth.Persistence.NONE);
-          } catch (e) { /* ignore */ }
-
-          let cred = null;
-          let attempts = 0;
-          while (!cred && nextSlot <= 100 && attempts < 5) {
-            const nextEmail = studentIdToEmailForSlot(cleanId, nextSlot);
-            if (!nextEmail) {
-              return { ok: false, error: 'รหัสนักศึกษาไม่ถูกต้อง ไม่สามารถสร้างบัญชีรหัสผ่านใหม่ได้' };
-            }
-            try {
-              cred = await secAuth.createUserWithEmailAndPassword(nextEmail, cleanPass);
-            } catch (createErr) {
-              if (createErr && createErr.code && String(createErr.code).includes('email-already-in-use')) {
-                nextSlot++;
-                attempts++;
-                continue;
-              }
-              throw createErr;
-            }
-          }
-          if (!cred || !cred.user) {
-            return { ok: false, error: 'ไม่สามารถสร้างช่องบัญชีใหม่สำหรับรีเซ็ตรหัสผ่านได้' };
-          }
-          createdSecUser = cred.user;
-          const newUid = cred.user.uid;
-
-          let latestData = targetDoc;
-          try {
-            const oldSnap = await this.db.collection('students').doc(oldUid).get();
-            if (oldSnap.exists) {
-              latestData = oldSnap.data();
-            }
-          } catch (e) { /* fallback to targetDoc */ }
-
-          const serverTs = () => global.firebase.firestore.FieldValue.serverTimestamp();
-          const validHeroClasses = ['paladin', 'mage', 'ranger', 'ninja'];
-          const resolvedSidRaw = String(latestData.studentId || rawSid || cleanId).trim().slice(0, 40);
-          const safeStudentId = resolvedSidRaw.length >= 4 ? resolvedSidRaw : cleanId;
-          const resolvedName = String(latestData.name || targetDoc.name || safeStudentId || 'ผู้เรียน').trim().slice(0, 120) || 'ผู้เรียน';
-          const resolvedClassRoom = String(latestData.classRoom ?? targetDoc.classRoom ?? '-').slice(0, 40);
-          const resolvedHeroClass = validHeroClasses.includes(latestData.heroClass)
-            ? latestData.heroClass
-            : (validHeroClasses.includes(targetDoc.heroClass) ? targetDoc.heroClass : 'paladin');
-          const resolvedXp = Math.max(0, Math.min(1000000, Math.round(Number(latestData.xp ?? targetDoc.xp ?? 0))));
-          const resolvedLevel = Math.max(1, Math.min(10, Math.round(Number(latestData.level || targetDoc.level || 1))));
-          const resolvedUnitsCleared = Math.max(0, Math.min(10, Math.round(Number(latestData.unitsCleared ?? targetDoc.unitsCleared ?? 0))));
-          const resolvedArcadeHighScore = Math.max(0, Math.min(1000000, Math.round(Number(latestData.arcadeHighScore ?? targetDoc.arcadeHighScore ?? 0))));
-          const resolvedState = (latestData.state && typeof latestData.state === 'object')
-            ? latestData.state
-            : {
-                profile: {
-                  name: resolvedName,
-                  studentId: safeStudentId,
-                  classRoom: resolvedClassRoom,
-                  heroClass: resolvedHeroClass,
-                  created: true
-                },
-                xp: resolvedXp,
-                coins: 0,
-                hp: 100,
-                inventory: { potion: 1, analyzer: 1, clock: 1, shield: 1 },
-                equipment: [],
-                badges: ['first_login'],
-                unitProgress: {},
-                daily: {
-                  date: new Date().toISOString().slice(0, 10),
-                  labsCompletedToday: 0,
-                  bossesDefeatedToday: 0,
-                  bestComboToday: 0,
-                  arcadeRunsToday: 0,
-                  claimed: []
-                },
-                arcadeHighScore: resolvedArcadeHighScore,
-                crt: false
-              };
-          const resolvedBadgeCount = Math.max(
-            0,
-            Math.min(
-              30,
-              Math.round(Number(
-                typeof latestData.badgeCount === 'number'
-                  ? latestData.badgeCount
-                  : (Array.isArray(resolvedState.badges) ? resolvedState.badges.length : (targetDoc.badgeCount || 0))
-              ))
-            )
-          );
-          const resolvedUpdatedAt = String(latestData.updatedAt || targetDoc.updatedAt || new Date().toISOString().slice(0, 10)).slice(0, 30);
-
-          try {
-            await cred.user.updateProfile({ displayName: resolvedName });
-          } catch (e) { /* non-fatal */ }
-
-          const migratedDoc = {
-            uid: newUid,
-            studentId: safeStudentId,
-            name: resolvedName,
-            classRoom: resolvedClassRoom,
-            heroClass: resolvedHeroClass,
-            level: resolvedLevel,
-            xp: resolvedXp,
-            unitsCleared: resolvedUnitsCleared,
-            badgeCount: resolvedBadgeCount,
-            arcadeHighScore: resolvedArcadeHighScore,
-            state: resolvedState,
-            updatedAt: resolvedUpdatedAt
-          };
-
-          await this.db.collection('students').doc(newUid).set({
-            ...migratedDoc,
-            createdAtServer: serverTs(),
-            updatedAtServer: serverTs()
-          });
-
-          const subsSnap = await this.db.collection('skillSubmissions').where('uid', '==', oldUid).get();
-          const localSubs = this.getLocalSkillSubmissions();
-          let localSubsChanged = false;
-          for (const subDoc of subsSnap.docs) {
-            const d = subDoc.data() || {};
-            const unitId = Math.max(1, Math.min(10, Math.round(Number(d.unitId || 1))));
-            const newSubId = `${newUid}_u${unitId}`;
-            const migratedSub = {
-              uid: newUid,
-              unitId,
-              studentId: String(d.studentId || safeStudentId).slice(0, 40),
-              name: String(d.name || resolvedName).slice(0, 120),
-              classRoom: String(d.classRoom ?? resolvedClassRoom).slice(0, 40),
-              answers: (d.answers && typeof d.answers === 'object') ? d.answers : {},
-              autoScore: Math.max(0, Math.min(100, Math.round(Number(d.autoScore || 0)))),
-              part2Score: Math.max(0, Math.min(20, Math.round(Number(d.part2Score || 0)))),
-              part2Total: Math.max(0, Math.min(20, Math.round(Number(d.part2Total || 0)))),
-              status: d.status === 'graded' ? 'graded' : 'submitted',
-              teacherScore: Math.max(-1, Math.min(10, Math.round(Number(typeof d.teacherScore === 'number' ? d.teacherScore : -1)))),
-              teacherComment: String(d.teacherComment || '').slice(0, 500),
-              submittedAt: String(d.submittedAt || '').slice(0, 30)
-            };
-            await this.db.collection('skillSubmissions').doc(newSubId).set({
-              ...migratedSub,
-              updatedAtServer: serverTs()
-            });
-            if (subDoc.id !== newSubId) {
-              await subDoc.ref.delete();
-            }
-            if (localSubs[subDoc.id]) {
-              delete localSubs[subDoc.id];
-              localSubs[newSubId] = { id: newSubId, ...migratedSub };
-              localSubsChanged = true;
-            }
-          }
-          if (localSubsChanged) {
-            this.saveLocalSkillSubmissions(localSubs);
-          }
-
-          await this.db.collection('accountDirectory').doc(cleanId).set({
-            studentId: safeStudentId,
-            authSlot: nextSlot,
-            activeUid: newUid,
-            status: 'active',
-            updatedAtServer: serverTs()
-          });
-          firestoreCommitted = true;
-
-          if (oldUid !== newUid) {
-            await this.db.collection('students').doc(oldUid).delete();
-            try { localStorage.removeItem(LOCAL_BACKUP_PREFIX + oldUid); } catch (e) { /* ignore */ }
-          }
-
-          return { ok: true, newUid, updatedDoc: { ...migratedDoc, uid: newUid } };
-        } catch (err) {
-          if (createdSecUser && !firestoreCommitted) {
-            try { await createdSecUser.delete(); } catch (e) { /* ignore cleanup error */ }
-          }
-          return { ok: false, error: translateFirebaseError(err) };
-        } finally {
-          try { await secApp.auth().signOut(); } catch (e) { /* ignore */ }
-          try { await secApp.delete(); } catch (e) { /* ignore */ }
-        }
-      }
-
-      // Local Mode
-      const key = sanitizeStudentId(targetDoc.studentId || String(targetDoc.uid).replace(/^local_/, '')).toLowerCase();
-      const accounts = this.getLocalAccounts();
-      if (!accounts[key]) {
-        return { ok: false, error: 'ไม่พบบัญชีนักศึกษาในเครื่องนี้' };
-      }
-      accounts[key].passHash = simpleHash(cleanPass);
-      this.saveLocalAccounts(accounts);
-      return { ok: true, newUid: targetDoc.uid, updatedDoc: targetDoc };
-    },
-
-    async deleteStudentRegistrationByTeacher(targetDoc) {
-      if (!targetDoc || !targetDoc.uid) {
-        return { ok: false, error: 'ไม่พบข้อมูลบัญชีนักศึกษา' };
-      }
-
-      const oldUid = targetDoc.uid;
-
-      if (this.isCloud()) {
-        const currentUser = this.auth && this.auth.currentUser;
-        if (!currentUser) {
-          return { ok: false, error: 'กรุณาเข้าสู่ระบบด้วยบัญชีครูผู้สอนก่อน' };
-        }
-        if (currentUser.uid === oldUid) {
-          return { ok: false, error: 'ไม่สามารถลบบัญชีครูผู้สอนที่กำลังใช้งานอยู่ได้' };
-        }
-        try {
-          const tokenRes = await currentUser.getIdTokenResult();
-          if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
-            return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่ลบการลงทะเบียนได้' };
-          }
-        } catch (e) {
-          return { ok: false, error: 'ไม่สามารถตรวจสอบสิทธิ์ครูผู้สอนได้' };
-        }
-
-        try {
-          const rawSid = String(targetDoc.studentId || '').trim();
-          const cleanId = sanitizeStudentId(rawSid).toLowerCase().slice(0, 40);
-          const serverTs = () => global.firebase.firestore.FieldValue.serverTimestamp();
-
-          await this.db.collection('students').doc(oldUid).delete();
-
-          const subsSnap = await this.db.collection('skillSubmissions').where('uid', '==', oldUid).get();
-          for (const subDoc of subsSnap.docs) {
-            await subDoc.ref.delete();
-          }
-
-          if (!rawSid.includes('@') && cleanId && cleanId.length >= 4) {
-            const dir = await this.getAccountDirectory(cleanId);
-            const nextSlot = ((dir && typeof dir.authSlot === 'number') ? dir.authSlot : 0) + 1;
-            if (nextSlot <= 100) {
-              const safeStudentId = (rawSid.length >= 4 && rawSid.length <= 40) ? rawSid : cleanId;
-              await this.db.collection('accountDirectory').doc(cleanId).set({
-                studentId: safeStudentId,
-                authSlot: nextSlot,
-                activeUid: '',
-                status: 'deleted',
-                updatedAtServer: serverTs()
-              });
-            }
-          }
-
-          try { localStorage.removeItem(LOCAL_BACKUP_PREFIX + oldUid); } catch (e) { /* ignore */ }
-          try {
-            const localSubs = this.getLocalSkillSubmissions();
-            let changed = false;
-            Object.keys(localSubs).forEach((k) => {
-              if (k.startsWith(`${oldUid}_u`) || (localSubs[k] && localSubs[k].uid === oldUid)) {
-                delete localSubs[k];
-                changed = true;
-              }
-            });
-            if (changed) this.saveLocalSkillSubmissions(localSubs);
-          } catch (e) { /* ignore */ }
-
-          return { ok: true };
-        } catch (err) {
-          return { ok: false, error: translateFirebaseError(err) };
-        }
-      }
-
-      // Local Mode
-      const key = sanitizeStudentId(targetDoc.studentId || String(oldUid).replace(/^local_/, '')).toLowerCase();
-      const accounts = this.getLocalAccounts();
-      if (accounts[key]) {
-        delete accounts[key];
-        this.saveLocalAccounts(accounts);
-      }
-      try { localStorage.removeItem(LOCAL_BACKUP_PREFIX + oldUid); } catch (e) { /* ignore */ }
-      try {
-        if (localStorage.getItem(LOCAL_SESSION_KEY) === key) {
-          localStorage.removeItem(LOCAL_SESSION_KEY);
-          sessionStorage.removeItem('netquest_tab_authed_v1');
-        }
-      } catch (e) { /* ignore */ }
-      try {
-        const localSubs = this.getLocalSkillSubmissions();
-        let changed = false;
-        Object.keys(localSubs).forEach((k) => {
-          if (k.startsWith(`${oldUid}_u`) || (localSubs[k] && localSubs[k].uid === oldUid)) {
-            delete localSubs[k];
-            changed = true;
-          }
-        });
-        if (changed) this.saveLocalSkillSubmissions(localSubs);
-      } catch (e) { /* ignore */ }
-      return { ok: true };
     },
 
     async deleteStudentRecord(uid, studentId) {
@@ -1739,5 +1459,5 @@
   };
 
   global.FirebaseService = FirebaseService;
-  global.NetQuestConfigUtil = { sanitizeStudentId, studentIdToEmailForSlot, parseFirebaseConfigInput };
+  global.NetQuestConfigUtil = { sanitizeStudentId, parseFirebaseConfigInput };
 })(window);

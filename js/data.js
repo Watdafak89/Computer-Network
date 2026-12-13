@@ -687,158 +687,31 @@
         taunt: 'เรียงสีสาย T568B ผิดแม้แต่พินเดียว ไฟ Tester จะไม่มีวันติดครบ 1 ถึง 8!'
       },
       svgDiagram: `
-        <svg viewBox="0 0 640 280" class="pixel-infographic-svg" shape-rendering="crispEdges">
-          <rect width="640" height="280" fill="#0b1224"/>
-          <rect x="8" y="8" width="624" height="264" fill="none" stroke="#14b8a6" stroke-width="4"/>
-          <text x="320" y="30" fill="#5eead4" font-size="13" font-weight="bold" text-anchor="middle">มาตรฐานการเรียงสาย EIA/TIA 568A &amp; 568B (RJ-45) และสายตรง / สายไขว้</text>
+        <svg viewBox="0 0 640 240" class="pixel-infographic-svg" shape-rendering="crispEdges">
+          <rect width="640" height="240" fill="#0b1224"/>
+          <rect x="8" y="8" width="624" height="224" fill="none" stroke="#14b8a6" stroke-width="4"/>
+          <text x="320" y="34" fill="#5eead4" font-size="14" font-weight="bold" text-anchor="middle">มาตรฐานการเข้าหัวสาย RJ-45 (TIA/EIA-568B)</text>
+          <rect x="70" y="48" width="500" height="92" fill="#111c36" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="92" y="56" width="44" height="54" fill="#ffedd5" stroke="#f97316" stroke-width="3"/><text x="114" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">1 ขาวส้ม</text>
+          <rect x="150" y="56" width="44" height="54" fill="#f97316"/><text x="172" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">2 ส้ม</text>
+          <rect x="208" y="56" width="44" height="54" fill="#dcfce7" stroke="#22c55e" stroke-width="3"/><text x="230" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">3 ขาวเขียว</text>
+          <rect x="266" y="56" width="44" height="54" fill="#2563eb"/><text x="288" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">4 น้ำเงิน</text>
+          <rect x="324" y="56" width="44" height="54" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="346" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">5 ขาวน้ำเงิน</text>
+          <rect x="382" y="56" width="44" height="54" fill="#22c55e"/><text x="404" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">6 เขียว</text>
+          <rect x="440" y="56" width="44" height="54" fill="#fef3c7" stroke="#92400e" stroke-width="3"/><text x="462" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">7 ขาวน้ำตาล</text>
+          <rect x="498" y="56" width="44" height="54" fill="#92400e"/><text x="520" y="128" fill="#e2e8f0" font-size="10" text-anchor="middle">8 น้ำตาล</text>
 
-          <!-- EIA/TIA 568A -->
-          <rect x="18" y="40" width="294" height="162" fill="#111c36" stroke="#22c55e" stroke-width="2"/>
-          <text x="165" y="57" fill="#4ade80" font-size="11" font-weight="bold" text-anchor="middle">EIA/TIA 568A (คู่สีเขียวขึ้นพิน 1–2)</text>
+          <rect x="30" y="156" width="280" height="58" fill="#111c36" stroke="#38bdf8" stroke-width="2"/>
+          <text x="170" y="177" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">สายตรง (Straight-Through)</text>
+          <text x="170" y="198" fill="#cbd5e1" font-size="11" text-anchor="middle">T568B ↔ T568B (PC ↔ Switch / Router)</text>
 
-          <rect x="26" y="66" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="76" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">1</text>
-          <rect x="48" y="67" width="84" height="11" fill="#f8fafc" stroke="#22c55e"/><rect x="49" y="70" width="82" height="5" fill="#22c55e"/><rect x="132" y="68" width="8" height="9" fill="#facc15"/><text x="146" y="76" fill="#e2e8f0" font-size="10">ขาว-เขียว (Green/White)</text>
-
-          <rect x="26" y="82" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="92" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">2</text>
-          <rect x="48" y="83" width="84" height="11" fill="#22c55e"/><rect x="132" y="84" width="8" height="9" fill="#facc15"/><text x="146" y="92" fill="#e2e8f0" font-size="10">เขียว (Green)</text>
-
-          <rect x="26" y="98" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="108" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">3</text>
-          <rect x="48" y="99" width="84" height="11" fill="#f8fafc" stroke="#f97316"/><rect x="49" y="102" width="82" height="5" fill="#f97316"/><rect x="132" y="100" width="8" height="9" fill="#facc15"/><text x="146" y="108" fill="#e2e8f0" font-size="10">ขาว-ส้ม (Orange/White)</text>
-
-          <rect x="26" y="114" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="124" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">4</text>
-          <rect x="48" y="115" width="84" height="11" fill="#2563eb"/><rect x="132" y="116" width="8" height="9" fill="#facc15"/><text x="146" y="124" fill="#e2e8f0" font-size="10">น้ำเงิน (Blue)</text>
-
-          <rect x="26" y="130" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="140" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">5</text>
-          <rect x="48" y="131" width="84" height="11" fill="#f8fafc" stroke="#2563eb"/><rect x="49" y="134" width="82" height="5" fill="#2563eb"/><rect x="132" y="132" width="8" height="9" fill="#facc15"/><text x="146" y="140" fill="#e2e8f0" font-size="10">ขาว-น้ำเงิน (Blue/White)</text>
-
-          <rect x="26" y="146" width="18" height="13" fill="#064e3b" stroke="#4ade80"/><text x="35" y="156" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">6</text>
-          <rect x="48" y="147" width="84" height="11" fill="#f97316"/><rect x="132" y="148" width="8" height="9" fill="#facc15"/><text x="146" y="156" fill="#e2e8f0" font-size="10">ส้ม (Orange)</text>
-
-          <rect x="26" y="162" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="172" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">7</text>
-          <rect x="48" y="163" width="84" height="11" fill="#f8fafc" stroke="#92400e"/><rect x="49" y="166" width="82" height="5" fill="#92400e"/><rect x="132" y="164" width="8" height="9" fill="#facc15"/><text x="146" y="172" fill="#e2e8f0" font-size="10">ขาว-น้ำตาล (Brown/White)</text>
-
-          <rect x="26" y="178" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="35" y="188" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">8</text>
-          <rect x="48" y="179" width="84" height="11" fill="#92400e"/><rect x="132" y="180" width="8" height="9" fill="#facc15"/><text x="146" y="188" fill="#e2e8f0" font-size="10">น้ำตาล (Brown)</text>
-
-          <!-- EIA/TIA 568B -->
-          <rect x="328" y="40" width="294" height="162" fill="#111c36" stroke="#f97316" stroke-width="2"/>
-          <text x="475" y="57" fill="#fdba74" font-size="11" font-weight="bold" text-anchor="middle">EIA/TIA 568B (นิยมสุด — คู่ส้มขึ้นพิน 1–2)</text>
-
-          <rect x="336" y="66" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="76" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">1</text>
-          <rect x="358" y="67" width="84" height="11" fill="#f8fafc" stroke="#f97316"/><rect x="359" y="70" width="82" height="5" fill="#f97316"/><rect x="442" y="68" width="8" height="9" fill="#facc15"/><text x="456" y="76" fill="#e2e8f0" font-size="10">ขาว-ส้ม (Orange/White)</text>
-
-          <rect x="336" y="82" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="92" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">2</text>
-          <rect x="358" y="83" width="84" height="11" fill="#f97316"/><rect x="442" y="84" width="8" height="9" fill="#facc15"/><text x="456" y="92" fill="#e2e8f0" font-size="10">ส้ม (Orange)</text>
-
-          <rect x="336" y="98" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="108" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">3</text>
-          <rect x="358" y="99" width="84" height="11" fill="#f8fafc" stroke="#22c55e"/><rect x="359" y="102" width="82" height="5" fill="#22c55e"/><rect x="442" y="100" width="8" height="9" fill="#facc15"/><text x="456" y="108" fill="#e2e8f0" font-size="10">ขาว-เขียว (Green/White)</text>
-
-          <rect x="336" y="114" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="124" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">4</text>
-          <rect x="358" y="115" width="84" height="11" fill="#2563eb"/><rect x="442" y="116" width="8" height="9" fill="#facc15"/><text x="456" y="124" fill="#e2e8f0" font-size="10">น้ำเงิน (Blue)</text>
-
-          <rect x="336" y="130" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="140" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">5</text>
-          <rect x="358" y="131" width="84" height="11" fill="#f8fafc" stroke="#2563eb"/><rect x="359" y="134" width="82" height="5" fill="#2563eb"/><rect x="442" y="132" width="8" height="9" fill="#facc15"/><text x="456" y="140" fill="#e2e8f0" font-size="10">ขาว-น้ำเงิน (Blue/White)</text>
-
-          <rect x="336" y="146" width="18" height="13" fill="#7c2d12" stroke="#fb923c"/><text x="345" y="156" fill="#fde047" font-size="9.5" font-weight="bold" text-anchor="middle">6</text>
-          <rect x="358" y="147" width="84" height="11" fill="#22c55e"/><rect x="442" y="148" width="8" height="9" fill="#facc15"/><text x="456" y="156" fill="#e2e8f0" font-size="10">เขียว (Green)</text>
-
-          <rect x="336" y="162" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="172" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">7</text>
-          <rect x="358" y="163" width="84" height="11" fill="#f8fafc" stroke="#92400e"/><rect x="359" y="166" width="82" height="5" fill="#92400e"/><rect x="442" y="164" width="8" height="9" fill="#facc15"/><text x="456" y="172" fill="#e2e8f0" font-size="10">ขาว-น้ำตาล (Brown/White)</text>
-
-          <rect x="336" y="178" width="18" height="13" fill="#1e293b" stroke="#475569"/><text x="345" y="188" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">8</text>
-          <rect x="358" y="179" width="84" height="11" fill="#92400e"/><rect x="442" y="180" width="8" height="9" fill="#facc15"/><text x="456" y="188" fill="#e2e8f0" font-size="10">น้ำตาล (Brown)</text>
-
-          <!-- Straight-Through and Crossover -->
-          <rect x="18" y="209" width="294" height="55" fill="#111c36" stroke="#38bdf8" stroke-width="2"/>
-          <text x="165" y="227" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">สายตรง (Straight-Through)</text>
-          <text x="165" y="242" fill="#e2e8f0" font-size="9.5" text-anchor="middle">T568B ↔ T568B (หรือ A ↔ A) พิน 1–8 ตรงกัน</text>
-          <text x="165" y="256" fill="#94a3b8" font-size="9" text-anchor="middle">ต่ออุปกรณ์ต่างชนิด: PC ↔ Switch Hub / Router</text>
-
-          <rect x="328" y="209" width="294" height="55" fill="#111c36" stroke="#f59e0b" stroke-width="2"/>
-          <text x="475" y="227" fill="#f59e0b" font-size="11" font-weight="bold" text-anchor="middle">สายไขว้ (Crossover)</text>
-          <text x="475" y="242" fill="#e2e8f0" font-size="9.5" text-anchor="middle">T568A ↔ T568B (สลับพิน TX/RX 1↔3 และ 2↔6)</text>
-          <text x="475" y="256" fill="#94a3b8" font-size="9" text-anchor="middle">ต่ออุปกรณ์ชนิดเดียวกัน: PC ↔ PC / Switch ↔ Switch</text>
+          <rect x="330" y="156" width="280" height="58" fill="#111c36" stroke="#f59e0b" stroke-width="2"/>
+          <text x="470" y="177" fill="#f59e0b" font-size="12" font-weight="bold" text-anchor="middle">สายไขว้ (Crossover)</text>
+          <text x="470" y="198" fill="#cbd5e1" font-size="11" text-anchor="middle">T568A ↔ T568B (PC ↔ PC / สลับพิน 1-3, 2-6)</text>
         </svg>
       `,
       svgDiagram2: `
-        <svg viewBox="0 0 640 205" class="pixel-infographic-svg" shape-rendering="crispEdges">
-          <rect width="640" height="205" fill="#0b1224"/>
-          <rect x="6" y="6" width="628" height="193" fill="none" stroke="#38bdf8" stroke-width="3"/>
-          <text x="320" y="23" fill="#38bdf8" font-size="11.5" font-weight="bold" text-anchor="middle">เทคโนโลยี LAN (Ethernet • Token Passing • FDDI) และอุปกรณ์เครือข่าย UTP</text>
-
-          <!-- 1) Ethernet Star CSMA/CD -->
-          <rect x="14" y="31" width="198" height="70" fill="#111c36" stroke="#22c55e" stroke-width="1.5"/>
-          <text x="113" y="45" fill="#4ade80" font-size="10" font-weight="bold" text-anchor="middle">1) Ethernet (IEEE 802.3)</text>
-          <line x1="38" y1="68" x2="26" y2="56" stroke="#4ade80" stroke-width="1.5"/>
-          <line x1="38" y1="68" x2="50" y2="56" stroke="#4ade80" stroke-width="1.5"/>
-          <line x1="38" y1="74" x2="38" y2="87" stroke="#4ade80" stroke-width="1.5"/>
-          <rect x="31" y="66" width="14" height="10" fill="#1d4ed8" stroke="#93c5fd"/><text x="38" y="74" fill="#fff" font-size="6.5" text-anchor="middle">SW</text>
-          <rect x="21" y="51" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
-          <rect x="45" y="51" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
-          <rect x="33" y="86" width="10" height="8" fill="#0f766e" stroke="#5eead4"/>
-          <text x="61" y="61" fill="#e2e8f0" font-size="9">โปรโตคอล CSMA/CD</text>
-          <text x="61" y="73" fill="#cbd5e1" font-size="8.3">ตรวจสายว่างก่อนส่งข้อมูล</text>
-          <text x="61" y="85" fill="#facc15" font-size="8.3">ชน→สุ่มเวลารอ (Backoff)</text>
-          <text x="61" y="96" fill="#94a3b8" font-size="8">Star ผ่าน Switch ลดการชน</text>
-
-          <!-- 2) Token Passing MAU -->
-          <rect x="221" y="31" width="198" height="70" fill="#111c36" stroke="#f59e0b" stroke-width="1.5"/>
-          <text x="320" y="45" fill="#fbbf24" font-size="10" font-weight="bold" text-anchor="middle">2) Token Passing (Bus/Ring)</text>
-          <circle cx="245" cy="73" r="14" fill="none" stroke="#f59e0b" stroke-width="2"/>
-          <rect x="237" y="68" width="16" height="10" fill="#b45309" stroke="#fde047"/><text x="245" y="75" fill="#fff" font-size="6" text-anchor="middle">MAU</text>
-          <rect x="242" y="55" width="6" height="6" fill="#38bdf8"/>
-          <rect x="256" y="70" width="6" height="6" fill="#38bdf8"/>
-          <rect x="242" y="84" width="6" height="6" fill="#38bdf8"/>
-          <text x="268" y="61" fill="#e2e8f0" font-size="9">ส่งสิทธิ์ด้วย Token</text>
-          <text x="268" y="73" fill="#cbd5e1" font-size="8.3">ถือ Token จึงมีสิทธิ์ส่ง</text>
-          <text x="268" y="85" fill="#4ade80" font-size="8.3">ไม่เกิดข้อมูลชนกัน</text>
-          <text x="268" y="96" fill="#94a3b8" font-size="8">ใช้อุปกรณ์ MAU (Ring/Bus)</text>
-
-          <!-- 3) FDDI Dual Ring -->
-          <rect x="428" y="31" width="198" height="70" fill="#111c36" stroke="#a855f7" stroke-width="1.5"/>
-          <text x="527" y="45" fill="#c084fc" font-size="10" font-weight="bold" text-anchor="middle">3) FDDI (Backbone ใยแก้ว)</text>
-          <circle cx="452" cy="73" r="15" fill="none" stroke="#a855f7" stroke-width="2"/>
-          <circle cx="452" cy="73" r="9" fill="none" stroke="#38bdf8" stroke-width="2"/>
-          <rect x="449" y="55" width="6" height="5" fill="#facc15"/>
-          <rect x="449" y="86" width="6" height="5" fill="#facc15"/>
-          <text x="475" y="61" fill="#e2e8f0" font-size="9">โครงสร้าง Dual Ring</text>
-          <text x="475" y="73" fill="#cbd5e1" font-size="8.3">วงแหวนใยแก้ว 2 วง</text>
-          <text x="475" y="85" fill="#4ade80" font-size="8.3">มีเส้นทางสำรองในตัว</text>
-          <text x="475" y="96" fill="#94a3b8" font-size="8">เหมาะเชื่อมสายหลักองค์กร</text>
-
-          <!-- Bottom Left: CAT5e vs CAT6 + PoE / Indoor / Outdoor -->
-          <rect x="14" y="108" width="302" height="84" fill="#111c36" stroke="#14b8a6" stroke-width="1.5"/>
-          <text x="165" y="122" fill="#5eead4" font-size="9.6" font-weight="bold" text-anchor="middle">เปรียบเทียบสาย CAT5e vs CAT6 &amp; Indoor / Outdoor / PoE</text>
-
-          <circle cx="35" cy="147" r="12" fill="#475569" stroke="#cbd5e1" stroke-width="2"/>
-          <circle cx="31" cy="143" r="2.5" fill="#f97316"/><circle cx="39" cy="143" r="2.5" fill="#22c55e"/>
-          <circle cx="31" cy="151" r="2.5" fill="#3b82f6"/><circle cx="39" cy="151" r="2.5" fill="#a16207"/>
-          <text x="53" y="140" fill="#e2e8f0" font-size="8.6" font-weight="bold">CAT5e: สูงสุด 1 Gbps</text>
-          <text x="53" y="152" fill="#cbd5e1" font-size="7.8">สายสีเทา/ขาว • ไม่มีแกนกลาง</text>
-          <text x="53" y="163" fill="#94a3b8" font-size="7.8">ตีเกลียวน้อย • แกนเล็กกว่า</text>
-
-          <line x1="165" y1="128" x2="165" y2="168" stroke="#334155" stroke-width="1"/>
-
-          <circle cx="185" cy="147" r="12" fill="#1d4ed8" stroke="#38bdf8" stroke-width="2"/>
-          <line x1="185" y1="137" x2="185" y2="157" stroke="#f8fafc" stroke-width="2.5"/>
-          <line x1="175" y1="147" x2="195" y2="147" stroke="#f8fafc" stroke-width="2.5"/>
-          <circle cx="180" cy="142" r="2.2" fill="#f97316"/><circle cx="190" cy="142" r="2.2" fill="#22c55e"/>
-          <circle cx="180" cy="152" r="2.2" fill="#60a5fa"/><circle cx="190" cy="152" r="2.2" fill="#facc15"/>
-          <text x="203" y="140" fill="#38bdf8" font-size="8.6" font-weight="bold">CAT6: สูงสุด 5 Gbps</text>
-          <text x="203" y="152" fill="#bae6fd" font-size="7.8">สายสีฟ้า/น้ำเงิน • แกนพลาสติก (+)</text>
-          <text x="203" y="163" fill="#bae6fd" font-size="7.8">ตีเกลียวถี่ • แกนใหญ่กว่า</text>
-
-          <text x="165" y="183" fill="#facc15" font-size="8" text-anchor="middle">Indoor (ในตึก) | Outdoor (มีลวดสลิง) | PoE (มีสายจ่ายไฟคู่ Switch PoE)</text>
-
-          <!-- Bottom Right: RJ-45, Plug Boot, 3 Tools -->
-          <rect x="324" y="108" width="302" height="84" fill="#111c36" stroke="#f97316" stroke-width="1.5"/>
-          <text x="475" y="122" fill="#fdba74" font-size="9.6" font-weight="bold" text-anchor="middle">อุปกรณ์ RJ-45 • Plug Boot • 3 เครื่องมือเข้า-ตรวจสาย</text>
-          <text x="334" y="139" fill="#e2e8f0" font-size="8.3">• Switch Hub: เลือกตามจำนวนพอร์ต, ฟังก์ชัน, มาตรฐาน</text>
-          <text x="334" y="153" fill="#cbd5e1" font-size="8.3">• หัว RJ-45: CAT6 มี 2 ชิ้น (Pre-Guide Bar) &amp; Pass-Through</text>
-          <text x="334" y="167" fill="#cbd5e1" font-size="8.3">• เต้ารับตัวเมีย (Wall Jack) + ปลอกหุ้ม Plug Boot แยกสี</text>
-          <text x="334" y="182" fill="#4ade80" font-size="8.3" font-weight="bold">• 3 เครื่องมือ: คีมย้ำสาย • Punch-Down • Cable Tester</text>
-        </svg>
-        <svg viewBox="0 0 640 155" class="pixel-infographic-svg" shape-rendering="crispEdges" style="margin:12px auto 0;">
+        <svg viewBox="0 0 640 155" class="pixel-infographic-svg" shape-rendering="crispEdges">
           <rect width="640" height="155" fill="#0b1224"/>
           <rect x="6" y="6" width="628" height="143" fill="none" stroke="#14b8a6" stroke-width="3"/>
           <text x="320" y="26" fill="#5eead4" font-size="12" font-weight="bold" text-anchor="middle">8 ขั้นตอนการเข้าหัวสาย UTP CAT5e กับหัวต่อ RJ-45</text>
@@ -854,53 +727,35 @@
       `,
       codexCards: [
         {
-          title: '1. เทคโนโลยีเครือข่าย LAN (Ethernet, Token Passing, FDDI)',
+          title: '1. การรับส่งข้อมูลแบบ Ethernet vs Token Pass',
           bullets: [
-            '<b>เครือข่ายเฉพาะที่ (LAN: Local Area Network)</b>: เชื่อมต่อเครื่องคอมพิวเตอร์ระยะใกล้ภายในสำนักงาน/องค์กร (ตั้งแต่ 2 เครื่องขึ้นไป) เทคโนโลยีหลักได้แก่ <b>Ethernet</b>, <b>Token Ring</b> และ <b>FDDI</b>',
-            '<b>1) อีเทอร์เน็ต (Ethernet)</b>: ใช้โปรโตคอล <b>CSMA/CD (Carrier Sense Multiple Access / Collision Detection)</b> ตรวจสอบว่าสายว่างก่อนจึงส่งข้อมูล หากมีเครื่องอื่นส่งพร้อมกันจนชนกันจะหยุดและสุ่มเวลารอ (<b>Random Backoff</b>) แล้วส่งใหม่ ยุคแรกเชื่อมแบบ <b>Bus</b> ต่อมานิยมแบบ <b>Star</b> ผ่าน <b>สวิตช์ฮับ (Switch Hub)</b> เพื่อแก้ปัญหาง่ายและลดการชนกัน (ปัจจุบันทำงานแบบ Full-Duplex)',
-            '<b>2) โทเค็นพาส (Token Passing)</b>: ส่งสัญญาณ <b>Token</b> วนในเครือข่าย เฉพาะเครื่องที่ถือ Token เท่านั้นจึงจะมีสิทธิ์ส่งข้อมูล (แนบข้อมูลไปกับ Token) หากไม่ส่งจะปล่อย Token ให้เครื่องถัดไป จึงไม่เกิดการชนกัน มีทั้งแบบ <b>Token Bus</b> และ <b>Token Ring</b> โดยใช้อุปกรณ์เรียกว่า <b>MAU (Multi Access Unit)</b>',
-            '<b>3) FDDI (Fiber Distribution Data Interface)</b>: ใช้เชื่อมต่อสายสัญญาณหลัก (<b>Backbone</b>) เป็นลักษณะ <b>วงแหวนสองวง (Dual Ring)</b> เพื่อให้มีเส้นทางสำรองกรณีสายหลักมีปัญหา'
+            '<b>Ethernet (IEEE 802.3)</b>: ใช้กลไก <b>CSMA/CD</b> ตรวจสอบว่าสายสัญญาณว่างก่อนส่งข้อมูล หากเกิดการชนกันจะหยุดรอแล้วสุ่มเวลาส่งใหม่ (ปัจจุบันผ่าน Switch ทำงาน Full-Duplex ไม่มีสัญญาณชน)',
+            '<b>Token Pass</b>: ส่งสัญญาณรหัสสิทธิ์ (<b>Token</b>) วนไปตามลำดับในเครือข่าย (เช่น Ring Topology) เฉพาะเครื่องที่ได้รับ Token เท่านั้นจึงจะมีสิทธิ์ส่งข้อมูล ช่วยป้องกันการชนกันของข้อมูล',
+            '<b>อุปกรณ์ LAN แบบใช้สาย</b>: Switch, การ์ดแลน (NIC), สาย UTP + หัวต่อ RJ-45, Patch Panel, Wall Outlet และ Router'
           ]
         },
         {
-          title: '2. มาตรฐาน IEEE 802.3: ยุคเก่า (10 Mbps) & Fast Ethernet (100 Mbps)',
+          title: '2. ตารางมาตรฐานเครือข่ายอีเทอร์เน็ต (IEEE 802.3 ครบ 7 รุ่น)',
           bullets: [
-            '<b>1) อีเทอร์เน็ตยุคเก่า (Old Ethernet — 10 Mbps, แบบ Baseband)</b>:<ul><li><b>IEEE 802.3 Standard (<code>10Base5</code>)</b>: สายโคแอกเชียลแบบหนา (<b>Thick Coaxial</b>) + หัวต่อ <b>BNC</b>, แบบ <b>Bus</b>, ความเร็ว 10 Mbps, ระยะไม่เกิน <b>500 เมตร</b></li><li><b>IEEE 802.3a (<code>10Base2</code>)</b>: สายโคแอกเชียลแบบบาง (<b>Thin Coaxial</b>) + หัวต่อ <b>BNC</b>, แบบ <b>Bus</b>, ความเร็ว 10 Mbps, ระยะไม่เกิน <b>180 เมตร</b> (ประมาณ 200 ม.)</li><li><b>IEEE 802.3i (<code>10BaseT</code>)</b>: สาย <b>STP หรือ UTP CAT3</b> + หัวต่อ <b>RJ-45</b>, แบบ <b>Star</b>, ระยะไม่เกิน <b>100 เมตร</b> (<b>T = Twist</b> สายตีเกลียว)</li></ul>',
-            '<b>2) Fast Ethernet (IEEE 802.3u — 100 Mbps เร็วกว่าเดิม 10 เท่า, แบบ Baseband)</b>:<ul><li><b><code>100BaseTX</code></b>: สาย <b>STP หรือ UTP CAT5/CAT5e</b> + หัวต่อ <b>RJ-45</b>, แบบ <b>Star Topology</b>, ระยะไม่เกิน <b>100 เมตร</b></li><li><b><code>100BaseFX</code></b>: สายใยแก้วนำแสง (<b>Fiber Optic</b>) + หัวต่อ <b>ST หรือ SC</b>, ส่งได้ไกลกว่า 100BaseTX (นิยมใช้เป็น <b>Backbone</b> แต่ค่าใช้จ่ายสูง)</li></ul>'
+            '<b>10BASE-T</b>: IEEE <b>802.3i</b> | สาย UTP (Cat3/Cat5) | แบบ Baseband (10 Mbps)',
+            '<b>100BASE-TX</b>: IEEE <b>802.3u</b> | สาย UTP (Cat5/Cat5e) | แบบ Baseband (100 Mbps) | <b>100BASE-FX</b>: IEEE <b>802.3u</b> | สาย Fiber Optic (MMF) | Baseband',
+            '<b>1000Base-SX</b>: IEEE <b>802.3z</b> | Fiber Optic (MMF คลื่นสั้น) | <b>1000Base-LX</b>: IEEE <b>802.3z</b> | Fiber Optic (SMF/MMF คลื่นยาว)',
+            '<b>1000Base-T</b>: IEEE <b>802.3ab</b> | สาย UTP (Cat5e/Cat6) | <b>1000Base-LX10</b>: IEEE <b>802.3ah</b> | Fiber Optic (SMF ระยะ 10 กม.) | แบบ Baseband ทั้งหมด'
           ]
         },
         {
-          title: '3. มาตรฐาน Gigabit Ethernet (1000 Mbps / 1 Gbps)',
+          title: '3. มาตรฐานการเรียงสาย TIA-568A / TIA-568B และลักษณะการเข้าสาย',
           bullets: [
-            '<b>IEEE 802.3z (ค.ศ. 1998, <code>1000BASE-X</code> — แบบ Baseband)</b>:<ul><li><b><code>1000Base-SX</code></b>: Fiber Optic แบบ <b>Multimode (คลื่นสั้น)</b> ระยะไม่เกิน <b>220 เมตร</b></li><li><b><code>1000Base-LX</code></b>: Fiber Optic แบบ <b>Multimode</b> ได้ไกลสูงสุด <b>550 เมตร</b> หรือแบบ <b>Single Mode</b> ได้ไกลถึง <b>5 กิโลเมตร</b></li><li><b><code>1000BASE-CX</code></b>: ใช้กับ<b>สายทองแดง</b> ระยะไม่เกิน <b>25 เมตร</b> (ปัจจุบันไม่นิยมใช้งาน)</li></ul>',
-            '<b>IEEE 802.3ab (ค.ศ. 1999, <code>1000Base-T</code>)</b>: ใช้สาย <b>UTP CAT5e หรือ CAT6</b> + หัวต่อ RJ-45, ความเร็ว <b>1 Gbps (1,000 Mbps)</b>, ระยะไม่เกิน <b>100 เมตร</b> (แบบ Baseband)',
-            '<b>IEEE 802.3ah (ค.ศ. 2004, Single Mode Fiber — แบบ Baseband)</b>:<ul><li><b><code>1000BASE-LX10</code></b>: Fiber Optic <b>Single Mode</b> ส่งข้อมูลได้ไกลถึง <b>10 กิโลเมตร</b></li><li><b><code>1000BASE-BX10</code></b>: ส่งได้ไกล <b>10 กิโลเมตร</b> เช่นกัน แต่ใช้ความยาวคลื่นรับ-ส่งต่างกันในสายเดียว (<b>TX ส่ง = 1310 nm</b>, <b>RX รับ = 1490 nm</b>)</li></ul>'
+            '<b>TIA-568A (พิน 1–8)</b>: 1.ขาว-เขียว, 2.เขียว, 3.ขาว-ส้ม, 4.น้ำเงิน, 5.ขาว-น้ำเงิน, 6.ส้ม, 7.ขาว-น้ำตาล, 8.น้ำตาล',
+            '<b>TIA-568B (พิน 1–8 นิยมสุด)</b>: 1.ขาว-ส้ม, 2.ส้ม, 3.ขาว-เขียว, 4.น้ำเงิน, 5.ขาว-น้ำเงิน, 6.เขียว, 7.ขาว-น้ำตาล, 8.น้ำตาล',
+            '<b>ลักษณะการเข้าสาย 2 แบบ</b>: <b>สายตรง (Straight-Through: B–B หรือ A–A)</b> ต่ออุปกรณ์ต่างชนิด (PC ↔ Switch) | <b>สายไขว้ (Crossover: A–B)</b> สลับพิน 1-3, 2-6 ต่ออุปกรณ์ชนิดเดียวกัน (PC ↔ PC)'
           ]
         },
         {
-          title: '4. อุปกรณ์ UTP (1–2): Switch Hub และสาย Indoor / Outdoor / PoE / CAT5e vs CAT6',
+          title: '4. 8 ขั้นตอนการเข้าสาย UTP CAT5e กับหัวต่อ RJ-45',
           bullets: [
-            '<b>1) สวิตช์ฮับ (Switch Hub)</b>: อุปกรณ์รับส่งข้อมูลระหว่างเครื่องใน LAN มีช่องต่อพอร์ต <b>RJ-45</b> (ใช้งานร่วมกับการ์ดแลน <b>NIC</b>, <b>Patch Panel</b> และ <b>Router</b>) พิจารณาเลือกจาก<b>จำนวนพอร์ต</b>, <b>ฟังก์ชันพิเศษ</b> และ<b>มาตรฐาน Ethernet</b>',
-            '<b>2) ประเภทการใช้งานสาย UTP</b>: <b>Indoor Cable</b> (เดินภายในอาคาร) vs <b>Outdoor Cable</b> (เดินภายนอกอาคาร มี<b>ลวดสลิง</b>ยึดเกาะอาคารเพื่อลดแรงดึงสาย และเปลือกนอกทนทานต่อสภาพแวดล้อม) | <b>สาย UTP แบบ PoE (Power over Ethernet)</b> มีสายจ่ายไฟรวมอยู่ในตัวสาย ต้องใช้ร่วมกับ Switch Hub ที่รองรับ <b>PoE</b>',
-            '<b>เปรียบเทียบสาย CAT5e vs CAT6</b>:<ul><li><b>CAT5e</b>: รองรับความเร็วสูงสุด <b>1 Gbps</b>, สีสายมักเป็น<b>สีเทาและสีขาว</b>, <b>ไม่มี</b>พลาสติกแกนกลาง, แกนทองแดงเล็กกว่า และตีเกลียวถี่<b>น้อยกว่า</b> CAT6</li><li><b>CAT6</b>: รองรับความเร็วสูงสุด <b>5 Gbps</b> (ตามหนังสือเรียน), สีสายมักเป็น<b>สีฟ้าหรือน้ำเงิน</b>, <b>มีพลาสติกแกนกลาง</b>แยกคู่สาย, แกนทองแดงใหญ่กว่า และตีเกลียวถี่<b>มากกว่า</b> CAT5e</li></ul>'
-          ]
-        },
-        {
-          title: '5. อุปกรณ์ UTP (3–5): หัวต่อ RJ-45, Plug Boot และเครื่องมือเข้า-ตรวจสาย',
-          bullets: [
-            '<b>3) หัวต่อสายสัญญาณ RJ-45</b>: หัวสำหรับ CAT5 กับ CAT6 ต่างกัน — หัว RJ-45 ของ <b>CAT6 มี 2 ชิ้น</b> โดยมีตัวพลาสติกช่วยใส่สาย (<b>Pre-Guide Bar</b>)',
-            '<b>แบบ Pass-Through และเต้ารับตัวเมีย</b>: หัวแบบ <b>Pass-Through</b> ให้สายทะลุออกมาที่หัวต่อช่วยให้สอดสายและเข้าหัวสะดวก รวมถึงมี <b>เต้ารับหัวต่อสาย LAN ตัวเมีย (Wall Jack / Outlet)</b> สำหรับจุดต่อผนัง',
-            '<b>4) ปลอกหุ้มหัวต่อสาย (Plug Boot)</b>: ใส่บริเวณขั้วต่อ RJ-45 เพื่อความสวยงาม ป้องกันขาล็อกหัก และสะดวกในการแยกสี/ตรวจสอบสาย (มีหลายแบบและหลายสี)',
-            '<b>5) เครื่องมือเข้าสายและตรวจสอบสาย 3 ชนิด</b>: <b>คีมเข้าหัวสาย (Crimping Tool)</b>, <b>เครื่องมือเข้าสายเต้ารับตัวเมีย (Punch-Down Tool)</b> และ <b>เครื่องมือตรวจสอบสาย (LAN Cable Tester)</b>'
-          ]
-        },
-        {
-          title: '6. การเข้าสาย UTP (EIA/TIA 568A & 568B), สายตรง/ไขว้ และ 8 ขั้นตอน',
-          bullets: [
-            '<b>LAN แบบ Star กับหัว RJ-45</b>: ใช้ Switch Hub เป็นศูนย์กลาง — <code>100Base-TX</code> (100 Mbps) ใช้ <b>UTP CAT5</b>, <code>1000Base-T</code> (1 Gbps) ใช้ <b>UTP CAT5e / CAT6</b>',
-            '<b>EIA/TIA 568A (พิน 1–8)</b>: 1.ขาว-เขียว (Green/White), 2.เขียว (Green), 3.ขาว-ส้ม (Orange/White), 4.น้ำเงิน (Blue), 5.ขาว-น้ำเงิน (Blue/White), 6.ส้ม (Orange), 7.ขาว-น้ำตาล (Brown/White), 8.น้ำตาล (Brown)',
-            '<b>EIA/TIA 568B (พิน 1–8 นิยมสุด)</b>: 1.ขาว-ส้ม (Orange/White), 2.ส้ม (Orange), 3.ขาว-เขียว (Green/White), 4.น้ำเงิน (Blue), 5.ขาว-น้ำเงิน (Blue/White), 6.เขียว (Green), 7.ขาว-น้ำตาล (Brown/White), 8.น้ำตาล (Brown)',
-            '<b>ลักษณะการเข้าสาย &amp; 8 ขั้นตอนเข้าหัว RJ-45</b>: <b>สายตรง (Straight-Through: B–B / A–A)</b> ต่ออุปกรณ์ต่างชนิด (PC ↔ Switch) | <b>สายไขว้ (Crossover: A–B)</b> สลับพิน 1-3, 2-6 ต่ออุปกรณ์ชนิดเดียวกัน (PC ↔ PC) | <b>8 ขั้นตอน</b>: 1) ปอกเปลือกหุ้มสาย → 2) คลี่สายออกมา → 3) จัดเรียงสายตามมาตรฐาน → 4) จัดสายให้เรียงชิดกัน → 5) ตัดปลายสายเป็นแนวตรง → 6) สอดเข้าไปในหัวต่อ → 7) ใช้คีมบีบหัวต่อให้แน่น → 8) ใช้เครื่องมือตรวจสอบการเข้าสาย (Tester)'
+            '1) ปอกเปลือกหุ้มสาย → 2) คลี่สายออกมา → 3) จัดเรียงสายตามมาตรฐาน (568A/B) → 4) จัดสายให้เรียงชิดกัน',
+            '5) ตัดปลายสายเป็นแนวตรง → 6) สอดเข้าไปในหัวต่อ RJ-45 → 7) ใช้คีมบีบหัวต่อที่เข้าสายให้แน่น → 8) ใช้เครื่องมือตรวจสอบการเข้าสาย (LAN Cable Tester)'
           ]
         }
       ],
@@ -2593,9 +2448,7 @@
     4: [
       '🎤 <b>Ethernet (CSMA/CD) vs Token Pass</b>: Ethernet เหมือนห้องประชุมที่ใครเห็นจังหวะว่างก็พูดได้เลย (ถ้าพูดชนกันก็หยุดแล้วค่อยพูดใหม่) ส่วน Token Pass เหมือนส่งไมโครโฟน 1 ตัววนเป็นวงกลม ใครถือไมค์ถึงพูดได้',
       '🔌 <b>ทำไมสายตรงกับสายไขว้ต่างกัน?</b>: อุปกรณ์ต่างชนิด (PC กับ Switch) ช่องส่งกับช่องรับวางสลับรอไว้อยู่แล้วจึงใช้<b>สายตรง</b> แต่ถ้าต่อ PC ชน PC โดยตรง ช่องส่งจะชนช่องส่ง จึงต้องใช้<b>สายไขว้</b>สลับพิน 1-3 และ 2-6!',
-      '📏 <b>กฎ 100 เมตรของสาย UTP</b>: เปรียบเหมือนตะโกนเรียกเพื่อน ยิ่งไกลเสียงยิ่งเบา เกิน 100 เมตรสัญญาณไฟฟ้าจะอ่อนจนข้อมูลเพี้ยน ต้องมี Switch คั่นกลางหรือเปลี่ยนเป็น Fiber Optic',
-      '🧱 <b>CAT5e vs CAT6 และสาย PoE</b>: สาย <b>CAT6</b> เหมือนถนนที่มี<b>แท่งแบริเออร์พลาสติกแกนกลาง</b>แยกคู่สายไม่ให้คลื่นรบกวนกัน (Crosstalk) จึงวิ่งได้ถึง 5 Gbps (ตามตำรา) เร็วกว่า CAT5e (1 Gbps) ส่วนสาย <b>PoE</b> เหมือนสายชาร์จที่ส่งทั้งข้อมูลและไฟฟ้าไปในสายเส้นเดียว (ใช้คู่กับ Switch PoE)',
-      '🌈 <b>หัว RJ-45 2 ชิ้น, Pass-Through และ 1000BASE-BX10</b>: หัว CAT6 ที่มี <b>Pre-Guide Bar</b> เหมือนหวีจัดระเบียบสายก่อนย้ำหัว ส่วนหัว <b>Pass-Through</b> ยอมให้สายทะลุปลายหัวต่อเพื่อเช็กสีให้ชัวร์ก่อนตัด ขณะที่ <b>1000BASE-BX10</b> เหมือนไฟจราจรคนละสีสวนทางกันในเส้นเดียว (ส่ง <b>1310 nm</b> / รับ <b>1490 nm</b>) ได้ไกลถึง 10 กม.!'
+      '📏 <b>กฎ 100 เมตรของสาย UTP</b>: เปรียบเหมือนตะโกนเรียกเพื่อน ยิ่งไกลเสียงยิ่งเบา เกิน 100 เมตรสัญญาณไฟฟ้าจะอ่อนจนข้อมูลเพี้ยน ต้องมี Switch คั่นกลางหรือเปลี่ยนเป็น Fiber Optic'
     ],
     5: [
       '🏎️ <b>Wi-Fi 2.4 GHz vs 5 GHz</b>: 2.4 GHz เหมือนเสียงเบสทุ้ม ๆ ทะลุกำแพงไปได้ไกลแต่ช่องจราจรแน่น ส่วน 5 GHz เหมือนทางด่วนหลายเลน วิ่งเร็วมากแต่ทะลุกำแพงหนาได้สั้นกว่า',
@@ -2629,6 +2482,548 @@
     ]
   };
 
+  const FINAL_EXAM = [
+    /* === UNIT 01: ความรู้เกี่ยวกับระบบเครือข่ายคอมพิวเตอร์ (ข้อ 1–5) === */
+    {
+      id: 1,
+      unitId: 1,
+      q: 'เจ้าหน้าที่รักษาความปลอดภัยใช้วิทยุสื่อสาร (Walkie-Talkie) ที่ต้องกดปุ่มพูดทีละฝ่ายและปล่อยปุ่มเพื่อรอฟัง จัดเป็นทิศทางการสื่อสารข้อมูลรูปแบบใด?',
+      options: ['Simplex', 'Half-Duplex', 'Full-Duplex', 'Multicast'],
+      ans: 1,
+      exp: 'Half-Duplex เป็นการสื่อสารสองทิศทางแบบสลับกันรับ-ส่งในแต่ละช่วงเวลา เช่น วิทยุสื่อสาร (Walkie-Talkie)'
+    },
+    {
+      id: 2,
+      unitId: 1,
+      q: 'เทศบาลนครต้องการเชื่อมโยงเครือข่ายความเร็วสูงระหว่างศาลากลางจังหวัด โรงพยาบาลประจำเมือง และโรงเรียนในเขตเทศบาลเดียวกัน จัดเป็นเครือข่ายประเภทใด?',
+      options: ['PAN (Personal Area Network)', 'LAN (Local Area Network)', 'SAN (Storage Area Network)', 'MAN (Metropolitan Area Network)'],
+      ans: 3,
+      exp: 'MAN (Metropolitan Area Network) คือเครือข่ายระดับเมืองที่เชื่อมโยงหลายอาคารหรือหลายหน่วยงานภายในเขตเมืองหรือจังหวัดเดียวกัน'
+    },
+    {
+      id: 3,
+      unitId: 1,
+      q: 'หากต้องการเชื่อมต่อเราเตอร์สาขาหลัก 6 แห่งแบบ Full Mesh Topology เพื่อให้มีเส้นทางสำรองถึงกันโดยตรงครบทุกคู่ จะต้องใช้สายสัญญาณทั้งหมดกี่เส้น?',
+      options: ['15 เส้น', '12 เส้น', '30 เส้น', '36 เส้น'],
+      ans: 0,
+      exp: 'คำนวณจากสูตร Full Mesh = N(N - 1) / 2 แทนค่า 6 × (6 - 1) / 2 = 15 เส้น'
+    },
+    {
+      id: 4,
+      unitId: 1,
+      q: 'ร้านถ่ายเอกสารขนาดเล็กมีคอมพิวเตอร์ 5 เครื่อง ต้องการแชร์เครื่องพิมพ์ร่วมกันโดยใช้งบประมาณต่ำที่สุดและไม่มีผู้ดูแลระบบเฉพาะทาง ควรเลือกสถาปัตยกรรมใด?',
+      options: ['Client-Server Domain', 'Mainframe Terminal', 'Peer-to-Peer (Workgroup)', 'Enterprise Cloud Cluster'],
+      ans: 2,
+      exp: 'Peer-to-Peer (Workgroup) เหมาะกับเครือข่ายขนาดเล็กไม่เกิน 10 เครื่อง ติดตั้งง่ายและไม่ต้องลงทุนซื้อเครื่อง Server กลาง'
+    },
+    {
+      id: 5,
+      unitId: 1,
+      q: 'ในระบบเครือข่ายแบบ Bus Topology อุปกรณ์ใดที่ต้องติดตั้งปิดปลายสายหลักทั้งสองด้านเพื่อดูดซับสัญญาณไม่ให้สะท้อนกลับมากวนข้อมูล?',
+      options: ['Terminator', 'Repeater', 'Transceiver', 'Patch Panel'],
+      ans: 0,
+      exp: 'Bus Topology ต้องติดตั้งตัวต้านทานปิดปลายสาย (Terminator) ทั้งสองด้านของสาย Backbone เพื่อป้องกันสัญญาณสะท้อนกลับ'
+    },
+
+    /* === UNIT 02: อุปกรณ์และสื่อนำสัญญาณ (ข้อ 6–10) === */
+    {
+      id: 6,
+      unitId: 2,
+      q: 'ช่างเทคนิคต้องการเข้าหัวสายสัญญาณแบบสายโคแอกเชียล (Coaxial Cable) สำหรับระบบเครือข่ายและกล้องวงจรปิดอนาล็อก ควรเลือกใช้หัวต่อชนิดใด?',
+      options: ['RJ-45', 'LC', 'SC', 'BNC'],
+      ans: 3,
+      exp: 'หัวต่อ BNC เป็นหัวต่อโลหะแบบเขี้ยวหมุนล็อกมาตรฐานที่ใช้คู่กับสายโคแอกเชียล (Coaxial)'
+    },
+    {
+      id: 7,
+      unitId: 2,
+      q: 'เหตุใดการเปลี่ยนอุปกรณ์ศูนย์กลางของห้องปฏิบัติการจาก Hub เป็น Switch จึงช่วยเพิ่มประสิทธิภาพเครือข่ายได้อย่างชัดเจน?',
+      options: [
+        'Switch แยก Collision Domain ต่อพอร์ตและส่งเฟรมตรงตาม MAC Address แบบ Full-Duplex',
+        'Switch แปลงที่อยู่ Private IP เป็น Public IP ออกอินเทอร์เน็ตได้โดยไม่ต้องมี Router',
+        'Switch ขยายระยะสาย UTP ให้เดินได้ไกลเกิน 5 กิโลเมตรต่อเส้น',
+        'Switch ทำงานได้โดยไม่ต้องใช้พลังงานไฟฟ้าเลี้ยงวงจร'
+      ],
+      ans: 0,
+      exp: 'Switch (Layer 2) จดจำตาราง MAC Address ของแต่ละพอร์ตและส่งข้อมูลตรงถึงปลายทางแบบ Full-Duplex ลดการชนกันของสัญญาณ'
+    },
+    {
+      id: 8,
+      unitId: 2,
+      q: 'โรงงานอุตสาหกรรมที่มีมอเตอร์ไฟฟ้าขนาดใหญ่ก่อคลื่นแม่เหล็กไฟฟ้ารบกวนสูง แต่จำเป็นต้องเดินสายทองแดงคู่บิดเกลียวระยะ 65 เมตร ควรเลือกสายชนิดใด?',
+      options: ['สายโทรศัพท์ RJ-11', 'สาย UTP Cat3', 'สาย STP (Shielded Twisted Pair)', 'สายลำโพงคู่ขนาน'],
+      ans: 2,
+      exp: 'สาย STP มีฟอยล์หรือฉนวนโลหะถักหุ้มช่วยป้องกันคลื่นแม่เหล็กไฟฟ้ารบกวน (EMI) ในสภาพแวดล้อมโรงงานได้ดีกว่า UTP'
+    },
+    {
+      id: 9,
+      unitId: 2,
+      q: 'ข้อใดเป็นข้อจำกัดสำคัญของการส่งข้อมูลไร้สายด้วยคลื่นอินฟราเรด (Infrared) เมื่อเทียบกับคลื่นวิทยุ Wi-Fi?',
+      options: [
+        'ต้องเสียค่าเช่าคลื่นความถี่รายเดือนให้ผู้ให้บริการ',
+        'ต้องอยู่ในแนวสายตา (Line of Sight) ระยะใกล้และไม่สามารถทะลุสิ่งกีดขวางทึบแสงได้',
+        'ใช้ได้เฉพาะการสื่อสารระยะไกลข้ามทวีปผ่านดาวเทียม',
+        'ก่อให้เกิดสัญญาณแม่เหล็กไฟฟ้ารบกวนสาย Fiber Optic'
+      ],
+      ans: 1,
+      exp: 'คลื่นอินฟราเรดเดินทางแนวตรงระยะสั้นและห้ามมีวัตถุทึบแสงคั่นกลางแนวสายตา เช่น การทำงานของรีโมตคอนโทรล'
+    },
+    {
+      id: 10,
+      unitId: 2,
+      q: 'หัวต่อสายใยแก้วนำแสง (Fiber Optic) ชนิดใดที่มีหัวสี่เหลี่ยมขนาดเล็กพร้อมสลักกดคล้าย RJ-45 และนิยมเสียบกับโมดูล SFP บนสวิตช์องค์กร?',
+      options: ['BNC', 'ST', 'FC', 'LC'],
+      ans: 3,
+      exp: 'หัวต่อ LC (Lucent Connector) มีขนาดเล็กกะทัดรัดพร้อมสลักล็อก เป็นมาตรฐานยอดนิยมสำหรับโมดูล SFP/SFP+ บนอุปกรณ์เครือข่ายสมัยใหม่'
+    },
+
+    /* === UNIT 03: มาตรฐานและโปรโตคอลของระบบเครือข่าย (ข้อ 11–15) === */
+    {
+      id: 11,
+      unitId: 3,
+      q: 'องค์กรมาตรฐานสากลใดที่เป็นผู้กำหนดมาตรฐานการจัดเรียงสีสายคู่บิดเกลียวเข้าหัวต่อแบบ T568A และ T568B?',
+      options: ['TIA / EIA', 'ICANN', 'W3C', 'Bluetooth SIG'],
+      ans: 0,
+      exp: 'TIA/EIA (Telecommunications Industry Association / Electronic Industries Alliance) เป็นผู้กำหนดมาตรฐานการเดินสายและเรียงสี T568A/T568B'
+    },
+    {
+      id: 12,
+      unitId: 3,
+      q: 'เครื่องลูกข่ายในแผนกบัญชีได้รับหมายเลข IP Address เป็น 172.20.15.80 ตามมาตรฐาน IPv4 หมายเลขนี้จัดอยู่ในคลาสใดและเป็น IP ประเภทใด?',
+      options: ['Class A / Public IP', 'Class B / Public IP', 'Class B / Private IP', 'Class C / Private IP'],
+      ans: 2,
+      exp: '172.20.15.80 อยู่ในช่วง Class B (128–191) และอยู่ในขอบเขต Private IP ของ Class B (172.16.0.0 – 172.31.255.255)'
+    },
+    {
+      id: 13,
+      unitId: 3,
+      q: 'เทคโนโลยีใดบนเราเตอร์ที่ทำหน้าที่แปลงหมายเลข Private IP ของคอมพิวเตอร์หลายสิบเครื่องภายในวิทยาลัยให้ใช้อินเทอร์เน็ตร่วมกันผ่าน Public IP เดียวได้?',
+      options: ['ARP', 'NAT (Network Address Translation)', 'STP (Spanning Tree)', 'ICMP Echo'],
+      ans: 1,
+      exp: 'NAT (Network Address Translation) แปลงที่อยู่ Private IP ภายในองค์กรเป็น Public IP เพื่อติดต่อกับอินเทอร์เน็ตภายนอก'
+    },
+    {
+      id: 14,
+      unitId: 3,
+      q: 'การถ่ายทอดสดวิดีโอสตรีมมิงและการสนทนาเสียงผ่านอินเทอร์เน็ต (VoIP) ที่ต้องการความหน่วงต่ำมาก มักเลือกใช้โปรโตคอลใดในชั้น Transport?',
+      options: ['TCP', 'FTP', 'SMTP', 'UDP'],
+      ans: 3,
+      exp: 'UDP ส่งข้อมูลแบบ Connectionless โดยไม่เสียเวลารอยืนยันและส่งซ้ำ จึงมีความหน่วงต่ำ เหมาะกับงานเรียลไทม์อย่าง VoIP และ Streaming'
+    },
+    {
+      id: 15,
+      unitId: 3,
+      q: 'หมายเลข IP Address 127.0.0.1 ถูกสงวนไว้ใช้เพื่อวัตถุประสงค์ใดในระบบเครือข่าย TCP/IP?',
+      options: [
+        'ใช้ทดสอบการทำงานของชุดโปรโตคอล TCP/IP ภายในเครื่องตนเอง (Loopback Address)',
+        'ใช้แจกให้เครื่องลูกข่ายเมื่อสาย LAN ขาด',
+        'ใช้เป็น Default Gateway ของผู้ให้บริการอินเทอร์เน็ตทุกราย',
+        'ใช้ส่งข้อมูลแบบ Broadcast ข้ามประเทศ'
+      ],
+      ans: 0,
+      exp: '127.0.0.1 คือ Loopback Address (localhost) ใช้สำหรับทดสอบว่า TCP/IP Stack และระบบเครือข่ายภายในเครื่องตนเองทำงานปกติหรือไม่'
+    },
+
+    /* === UNIT 04: เครือข่าย LAN แบบใช้สาย (ข้อ 16–20) === */
+    {
+      id: 16,
+      unitId: 4,
+      q: 'ในการเข้าหัวสายแลนตามมาตรฐาน TIA/EIA-568B สายสัญญาณที่อยู่ในตำแหน่งพินที่ 5 และพินที่ 6 คือสีใดตามลำดับ?',
+      options: ['น้ำเงิน และ ขาว-น้ำเงิน', 'ขาว-เขียว และ เขียว', 'ขาว-น้ำเงิน และ เขียว', 'ขาว-น้ำตาล และ น้ำตาล'],
+      ans: 2,
+      exp: 'ลำดับสี T568B พิน 1–8 คือ 1:ขาว-ส้ม, 2:ส้ม, 3:ขาว-เขียว, 4:น้ำเงิน, 5:ขาว-น้ำเงิน, 6:เขียว, 7:ขาว-น้ำตาล, 8:น้ำตาล'
+    },
+    {
+      id: 17,
+      unitId: 4,
+      q: 'ช่างเข้าหัวสายตรง (T568B ทั้งสองด้าน) แล้วนำมาตรวจด้วย LAN Cable Tester พบว่าไฟติดครบทุกดวงยกเว้นพินที่ 6 ไม่ติด แสดงว่าสายสีใดมีปัญหา?',
+      options: ['สีส้ม', 'สีเขียว', 'สีน้ำเงิน', 'สีน้ำตาล'],
+      ans: 1,
+      exp: 'ในมาตรฐาน T568B พินที่ 6 คือสายสีเขียว (ส่วนพิน 2=ส้ม, พิน 4=น้ำเงิน, พิน 8=น้ำตาล)'
+    },
+    {
+      id: 18,
+      unitId: 4,
+      q: 'มาตรฐานอีเทอร์เน็ตใดในตระกูล IEEE 802.3 ที่ออกแบบมาเพื่อรับส่งข้อมูลความเร็ว 1 Gbps ผ่านสายคู่บิดเกลียว UTP (Cat5e/Cat6)?',
+      options: ['10BASE-T (IEEE 802.3i)', '100BASE-FX (IEEE 802.3u)', '1000BASE-SX (IEEE 802.3z)', '1000BASE-T (IEEE 802.3ab)'],
+      ans: 3,
+      exp: '1000BASE-T (มาตรฐาน IEEE 802.3ab) รองรับความเร็ว 1,000 Mbps (1 Gbps) บนสายทองแดงคู่บิดเกลียว UTP Cat5e/Cat6 ระยะไม่เกิน 100 เมตร'
+    },
+    {
+      id: 19,
+      unitId: 4,
+      q: 'ในขั้นตอนการสอดสาย UTP เข้าหัวต่อ RJ-45 ก่อนใช้คีมย้ำ ข้อใดเป็นแนวปฏิบัติที่ถูกต้องตามหลักช่างเครือข่ายมืออาชีพ?',
+      options: [
+        'ดันเปลือกหุ้มสายด้านนอกเข้าไปถึงแนวตัวล็อกในหัว RJ-45 เพื่อให้คีมย้ำหนีบเปลือกสายรับแรงดึงได้แข็งแรง',
+        'ปอกเปลือกสายยาว 15 เซนติเมตรให้สายทองแดงเปลือยอยู่นอกหัวต่อ',
+        'สอดสายโดยไม่ต้องตัดปลายสายให้ตรงเท่ากัน',
+        'ลอกฉนวนพลาสติกหุ้มเส้นทองแดงย่อยทั้ง 8 เส้นออกก่อนสอดเข้าหัว RJ-45'
+      ],
+      ans: 0,
+      exp: 'เปลือกหุ้มสาย UTP ต้องสอดเข้าไปภายใต้สลักหนีบของหัว RJ-45 เพื่อป้องกันสายหลุดและลดการคลายเกลียวที่ก่อสัญญาณรบกวน'
+    },
+    {
+      id: 20,
+      unitId: 4,
+      q: 'หากต้องการเชื่อมต่อคอมพิวเตอร์รุ่นเก่า 2 เครื่องเข้าหากันโดยตรงผ่านพอร์ต LAN (ที่ไม่รองรับ Auto-MDI/MDIX) โดยไม่ผ่าน Switch ต้องเข้าหัวสายแบบใด?',
+      options: [
+        'เข้าหัว T568B ทั้งสองปลายเหมือนกัน',
+        'เข้าหัว T568A ทั้งสองปลายเหมือนกัน',
+        'เข้าหัวด้านหนึ่งเป็น T568A และอีกด้านหนึ่งเป็น T568B (สายไขว้ Crossover)',
+        'เข้าหัวเฉพาะพิน 7 และพิน 8 เพียงคู่เดียว'
+      ],
+      ans: 2,
+      exp: 'การเชื่อมต่ออุปกรณ์ชนิดเดียวกันโดยตรง (PC ↔ PC รุ่นเก่า) ต้องใช้สายไขว้ (Crossover: T568A ↔ T568B) เพื่อสลับคู่สายส่ง (TX) ให้ตรงกับคู่สายรับ (RX)'
+    },
+
+    /* === UNIT 05: เครือข่าย LAN แบบไร้สาย (ข้อ 21–25) === */
+    {
+      id: 21,
+      unitId: 5,
+      q: 'มาตรฐานเครือข่ายไร้สาย IEEE 802.11ac (Wi-Fi 5) ทำงานบนย่านความถี่ใดเป็นหลักเพื่อให้ได้แบนด์วิดท์กว้างและลดสัญญาณรบกวน?',
+      options: ['900 MHz', '5 GHz', '2.4 GHz เท่านั้น', '433 MHz'],
+      ans: 1,
+      exp: 'IEEE 802.11ac (Wi-Fi 5) ถูกออกแบบให้ทำงานบนคลื่นความถี่ 5 GHz ซึ่งมีช่องสัญญาณกว้างและถูกรบกวนน้อยกว่า 2.4 GHz'
+    },
+    {
+      id: 22,
+      unitId: 5,
+      q: 'เมื่อวิทยาลัยติดตั้ง Access Point หลายตัวเชื่อมเข้าวง LAN เดียวกันและตั้งชื่อ SSID เดียวกันเพื่อให้นักศึกษาเดินข้ามห้องได้ต่อเนื่อง (Roaming) เรียกรูปแบบนี้ว่าอะไร?',
+      options: ['IBSS (Ad-Hoc)', 'PAN Bluetooth', 'Simplex Link', 'ESS (Extended Service Set)'],
+      ans: 3,
+      exp: 'ESS (Extended Service Set) คือการนำ Access Point (BSS) ตั้งแต่ 2 ตัวขึ้นไปมาเชื่อมต่อขยายพื้นที่ให้บริการไร้สายร่วมกันอย่างต่อเนื่อง'
+    },
+    {
+      id: 23,
+      unitId: 5,
+      q: 'เหตุใดผู้ดูแลระบบจึงควรปิดฟีเจอร์ WPS (Wi-Fi Protected Setup) และเปลี่ยนรหัสผ่านผู้ดูแลระบบ (Admin) ของเราเตอร์ทันทีหลังติดตั้ง?',
+      options: [
+        'เพื่อป้องกันผู้บุกรุกสุ่มรหัส PIN 8 หลักของ WPS หรือใช้รหัสผ่านค่าเริ่มต้นจากโรงงานเข้ายึดการตั้งค่าเราเตอร์',
+        'เพื่อบังคับให้เราเตอร์หยุดปล่อยคลื่นความถี่ 5 GHz',
+        'เพื่อลดการใช้พลังงานไฟฟ้าลงครึ่งหนึ่ง',
+        'เพื่อให้เครื่องลูกข่ายไม่ต้องขอรับหมายเลข IP จาก DHCP'
+      ],
+      ans: 0,
+      exp: 'WPS PIN มีช่องโหว่ถูกโจมตีแบบ Brute-force ได้ง่าย และการคงรหัสผ่าน Admin เดิมจากโรงงานเสี่ยงต่อการถูกผู้ไม่หวังดีเข้าแก้ไขค่าเราเตอร์'
+    },
+    {
+      id: 24,
+      unitId: 5,
+      q: 'อาคารเรียน 2 หลังอยู่คนละฝั่งถนนห่างกัน 150 เมตร ไม่สะดวกเดินสายข้ามถนน หากต้องการเชื่อมวง LAN ของสองอาคารเข้าด้วยกันแบบไร้สายควรใช้อุปกรณ์โหมดใด?',
+      options: ['USB Hub', 'Ad-Hoc Infrared', 'Wireless Bridge แบบ Point-to-Point', 'NIC Loopback'],
+      ans: 2,
+      exp: 'Wireless Bridge แบบ Point-to-Point ใช้เสาอากาศทิศทางเดียวส่งสัญญาณเชื่อมเครือข่าย LAN ระหว่างสองอาคารเข้าด้วยกันโดยไม่ต้องเดินสาย'
+    },
+    {
+      id: 25,
+      unitId: 5,
+      q: 'การแยกเครือข่ายไร้สายสำหรับผู้มาติดต่อ (Guest Wi-Fi) ออกจากเครือข่ายหลักของบุคลากรในองค์กรให้ประโยชน์ด้านความปลอดภัยอย่างไร?',
+      options: [
+        'ทำให้ผู้มาติดต่อเข้าถึงโฟลเดอร์การเงินขององค์กรได้โดยไม่ต้องใส่รหัสผ่าน',
+        'อนุญาตให้ผู้มาติดต่อใช้อินเทอร์เน็ตได้โดยไม่สามารถมองเห็นหรือเข้าถึงเซิร์ฟเวอร์และไฟล์แชร์ภายในองค์กร',
+        'ทำให้ไม่ต้องเข้ารหัส WPA2/WPA3 บนเครือข่ายหลักของบุคลากร',
+        'ช่วยเพิ่มระยะสาย UTP ในตู้แร็กให้ยาวเป็น 500 เมตร'
+      ],
+      ans: 1,
+      exp: 'Guest Network แยกวงเครือข่ายของผู้มาติดต่อ (Client Isolation/VLAN) ให้เข้าถึงได้เฉพาะอินเทอร์เน็ต ป้องกันการคุกคามทรัพยากรภายในองค์กร'
+    },
+
+    /* === UNIT 06: การใช้งานเครือข่ายในระบบปฏิบัติการวินโดวส์ (ข้อ 26–30) === */
+    {
+      id: 26,
+      unitId: 6,
+      q: 'หากต้องการเปิดหน้าต่าง System Properties บน Windows เพื่อเปลี่ยนชื่อเครื่อง (Computer Name) และชื่อกลุ่มงาน (Workgroup) อย่างรวดเร็วผ่านช่อง Run (Win+R) ควรพิมพ์คำสั่งใด?',
+      options: ['mspaint', 'wf.msc', 'sysdm.cpl', 'cleanmgr'],
+      ans: 2,
+      exp: 'คำสั่ง sysdm.cpl จะเปิดหน้าต่าง System Properties แท็บ Computer Name เพื่อแก้ไขชื่อเครื่องและ Workgroup/Domain ได้ทันที'
+    },
+    {
+      id: 27,
+      unitId: 6,
+      q: 'ห้องปฏิบัติการใช้เครือข่ายวง 192.168.50.0/24 มี Router Gateway คือ 192.168.50.1 และเครื่องครูใช้ IP 192.168.50.10 ข้อใดคือการตั้งค่า Static IP ของเครื่องนักเรียนที่ถูกต้อง?',
+      options: [
+        'IP: 192.168.50.25, Subnet Mask: 255.255.255.0, Default Gateway: 192.168.50.1',
+        'IP: 192.168.50.10, Subnet Mask: 255.255.255.0, Default Gateway: 192.168.50.1',
+        'IP: 192.168.99.25, Subnet Mask: 255.255.255.0, Default Gateway: 192.168.50.1',
+        'IP: 192.168.50.255, Subnet Mask: 255.255.255.0, Default Gateway: 192.168.50.1'
+      ],
+      ans: 0,
+      exp: '192.168.50.25 อยู่ในวง /24 เดียวกันและไม่ซ้ำใคร (.10 ชนเครื่องครู, .99.25 คนละวง, .255 เป็น Broadcast Address ห้ามตั้งให้เครื่อง)'
+    },
+    {
+      id: 28,
+      unitId: 6,
+      q: 'เมื่อเชื่อมต่อเครือข่ายภายในห้องแล็บ การตั้งค่า Network Profile ของ Windows เป็น "Private Network" แตกต่างจาก "Public Network" อย่างไร?',
+      options: [
+        'Private Network จะบล็อกการออกอินเทอร์เน็ตทั้งหมด',
+        'Public Network อนุญาตให้แชร์ไฟล์ทุกโฟลเดอร์โดยอัตโนมัติ',
+        'ทั้งสองโปรไฟล์ปิดการทำงานของการ์ดเครือข่ายเหมือนกัน',
+        'Private Network ใช้กับเครือข่ายที่เชื่อถือได้ โดยอนุญาตให้เปิด Network Discovery และแชร์ไฟล์/เครื่องพิมพ์ในวง LAN ได้'
+      ],
+      ans: 3,
+      exp: 'Private Network เหมาะกับเครือข่ายบ้าน/ห้องเรียนที่เชื่อถือได้เพื่อเปิดค้นหาอุปกรณ์และแชร์ทรัพยากร ส่วน Public Network จะซ่อนเครื่องเพื่อความปลอดภัยในที่สาธารณะ'
+    },
+    {
+      id: 29,
+      unitId: 6,
+      q: 'ผู้ดูแลตั้งชื่อแชร์โฟลเดอร์บน Windows ว่า "Project$" (มีเครื่องหมาย $ ต่อท้ายชื่อแชร์) จะเกิดผลอย่างไรต่อผู้ใช้งานในเครือข่าย?',
+      options: [
+        'โฟลเดอร์จะถูกลบข้อมูลอัตโนมัติทุกเที่ยงคืน',
+        'เป็นโฟลเดอร์แชร์แบบซ่อน (Hidden Share) ไม่แสดงในหน้าต่าง Network แต่เข้าถึงได้ถ้าระบุ UNC Path เต็ม',
+        'ผู้ใช้ทุกคนจะได้รับสิทธิ์ Administrator ของเครื่องแม่ข่ายทันที',
+        'เครื่องลูกข่ายสามารถเปิดไฟล์ได้โดยไม่ต้องเชื่อมต่อเครือข่าย'
+      ],
+      ans: 1,
+      exp: 'การเติม $ ต่อท้ายชื่อแชร์ใน Windows ทำให้กลายเป็น Hidden Share ไม่ปรากฏเมื่อ Browse ดูเครื่อง แต่เข้าถึงได้ผ่าน \\\\ชื่อเครื่อง\\Project$'
+    },
+    {
+      id: 30,
+      unitId: 6,
+      q: 'นักเรียนสั่งพิมพ์งานไปยังเครื่องพิมพ์ที่ต่อสาย USB และแชร์ไว้จากเครื่อง "PC-TEACHER" ไม่ได้ ทั้งที่เครือข่าย LAN ปกติ สาเหตุใดเป็นไปได้มากที่สุด?',
+      options: [
+        'สาย HDMI จอภาพของเครื่องนักเรียนหลวม',
+        'โปรแกรมเครื่องคิดเลขบนเครื่องนักเรียนถูกปิดอยู่',
+        'ไม่ได้เปิดลำโพงของเครื่องครู',
+        'เครื่องคอมพิวเตอร์ PC-TEACHER ที่แชร์เครื่องพิมพ์ไว้ถูกปิดเครื่องหรือเข้าสู่โหมด Sleep'
+      ],
+      ans: 3,
+      exp: 'การแชร์เครื่องพิมพ์ที่ต่อตรงกับเครื่องพีซี (Host PC) เครื่องพีซีต้นทางต้องเปิดทำงานและเชื่อมต่อเครือข่ายอยู่เสมอ เครื่องลูกข่ายจึงจะสั่งพิมพ์ผ่านได้'
+    },
+
+    /* === UNIT 07: ระบบปฏิบัติการเครือข่าย NOS & Virtualization (ข้อ 31–35) === */
+    {
+      id: 31,
+      unitId: 7,
+      q: 'หากติดตั้ง VirtualBox แล้วไม่สามารถสร้างหรือรันเครื่องจำลองแบบ 64-bit ได้ ผู้ใช้ต้องเข้าไปตรวจสอบและเปิดฟีเจอร์ใดใน BIOS/UEFI ของเครื่องคอมพิวเตอร์จริง?',
+      options: ['Fast Boot Only', 'Intel VT-x หรือ AMD-V (Virtualization Technology)', 'RGB Lighting Control', 'Floppy Disk Controller'],
+      ans: 1,
+      exp: 'ฮาร์ดแวร์ซีพียูต้องเปิดใช้งานเทคโนโลยีจำลองเสมือน (Intel VT-x หรือ AMD-V/SVM) ใน BIOS/UEFI เพื่อให้ Hypervisor รันเครื่องจำลอง 64-bit ได้เต็มประสิทธิภาพ'
+    },
+    {
+      id: 32,
+      unitId: 7,
+      q: 'ผู้สอนต้องการสร้างสภาพแวดล้อมทดสอบความปลอดภัยที่ให้เครื่อง VM สื่อสารกับเครื่องแม่ (Host) ได้เท่านั้น โดยห้ามออกอินเทอร์เน็ตและห้ามแตะวง LAN จริง ควรเลือกโหมดเครือข่ายใด?',
+      options: ['Bridged Adapter', 'NAT', 'Host-Only Adapter', 'Public WAN Direct'],
+      ans: 2,
+      exp: 'Host-Only Adapter สร้างเครือข่ายเสมือนปิดเฉพาะระหว่างเครื่อง Host กับ VM เท่านั้น ไม่เชื่อมต่อออกสู่อินเทอร์เน็ตหรือวง LAN ภายนอก'
+    },
+    {
+      id: 33,
+      unitId: 7,
+      q: 'ไฟล์นามสกุล .vdi (VirtualBox) หรือ .vmdk (VMware) ทำหน้าที่เสมือนอุปกรณ์ฮาร์ดแวร์ชิ้นใดของเครื่องคอมพิวเตอร์จำลอง?',
+      options: [
+        'ฮาร์ดดิสก์เสมือน (Virtual Hard Disk) สำหรับเก็บระบบปฏิบัติการและไฟล์ข้อมูลของ VM',
+        'พัดลมระบายความร้อนซีพียูของเครื่องจริง',
+        'สายสัญญาณ Fiber Optic ภายนอกอาคาร',
+        'จอภาพโปรเจกเตอร์ห้องประชุม'
+      ],
+      ans: 0,
+      exp: 'ไฟล์ .vdi และ .vmdk คือไฟล์ฮาร์ดดิสก์เสมือนที่ใช้บันทึกพาร์ติชัน ระบบปฏิบัติการ และข้อมูลทั้งหมดของเครื่องจำลอง'
+    },
+    {
+      id: 34,
+      unitId: 7,
+      q: 'ข้อใดจับคู่บริการบนระบบปฏิบัติการเครือข่าย (NOS Services) กับหน้าที่การทำงานได้ถูกต้อง?',
+      options: [
+        'DHCP Service = แปลงชื่อโดเมนเว็บไซต์เป็นหมายเลข IP Address',
+        'DNS Service = แจกหมายเลข IP อัตโนมัติให้เครื่องลูกข่าย',
+        'Active Directory = บีบอัดไฟล์วิดีโอความละเอียดสูง',
+        'Web Server (IIS / Apache / Nginx) = ให้บริการหน้าเว็บเพจผ่านโปรโตคอล HTTP และ HTTPS'
+      ],
+      ans: 3,
+      exp: 'Web Server ให้บริการเว็บไซต์ผ่าน HTTP/HTTPS (ส่วน DHCP แจก IP อัตโนมัติ, DNS แปลงชื่อโดเมนเป็น IP, AD จัดการบัญชีและสิทธิ์โดเมน)'
+    },
+    {
+      id: 35,
+      unitId: 7,
+      q: 'เหตุใดองค์กรและผู้ให้บริการคลาวด์ทั่วโลกจึงนิยมใช้ Linux Server (เช่น Ubuntu Server หรือ Rocky Linux) สำหรับรันระบบแม่ข่าย?',
+      options: [
+        'เพราะบังคับให้ทำงานผ่านกราฟิกสามมิติตลอดเวลา',
+        'เพราะมีความเสถียรสูง ใช้ทรัพยากรเครื่องน้อย ปลอดภัย และเป็น Open-Source ที่ไม่มีค่าลิขสิทธิ์ OS',
+        'เพราะไม่รองรับโปรโตคอล TCP/IP จึงไม่มีผู้ใดเชื่อมต่อได้',
+        'เพราะติดตั้งได้เฉพาะบนสมาร์ตวอตช์เท่านั้น'
+      ],
+      ans: 1,
+      exp: 'Linux Server ทำงานแบบ CLI ได้โดยใช้ RAM/CPU น้อยมาก เสถียร เปิดทำงานต่อเนื่องยาวนาน และไม่มีค่าใช้จ่ายด้านลิขสิทธิ์ระบบปฏิบัติการ'
+    },
+
+    /* === UNIT 08: การออกแบบ ติดตั้ง ตรวจสอบ และแก้ปัญหาเครือข่าย (ข้อ 36–40) === */
+    {
+      id: 36,
+      unitId: 8,
+      q: 'ตามแนวทางการออกแบบเครือข่าย 3 ชั้นของ Cisco (3-Layer Hierarchical Model) ชั้นใดทำหน้าที่เชื่อมต่อกับอุปกรณ์ของผู้ใช้ปลายทาง เช่น พีซี เครื่องพิมพ์ และ Access Point?',
+      options: ['Core Layer', 'Distribution Layer', 'Access Layer', 'Presentation Layer'],
+      ans: 2,
+      exp: 'Access Layer เป็นชั้นเชื่อมต่ออุปกรณ์ปลายทางของผู้ใช้เข้าสู่เครือข่าย (ส่วน Distribution จัดการ Routing/VLAN และ Core เป็นแกนหลักความเร็วสูง)'
+    },
+    {
+      id: 37,
+      unitId: 8,
+      q: 'ผู้ดูแลระบบต้องการตรวจสอบรายการพอร์ต TCP/UDP ที่กำลังเปิดรอรับการเชื่อมต่อ (LISTENING) พร้อมหมายเลข PID บนเครื่องเซิร์ฟเวอร์ผ่าน Command Prompt ควรใช้คำสั่งใด?',
+      options: ['netstat -ano', 'mkdir /all', 'format c:', 'ipconfig /flushdns'],
+      ans: 0,
+      exp: 'คำสั่ง netstat -ano แสดงรายการพอร์ตที่เปิดใช้งาน สถานะการเชื่อมต่อเครือข่าย และ Process ID (PID) ของโปรแกรมที่ครองพอร์ตนั้น'
+    },
+    {
+      id: 38,
+      unitId: 8,
+      q: 'เกิดอาการไฟทุกพอร์ตบน Switch กระพริบรัวพร้อมกันและเครือข่ายทั้งห้องค้างทันที หลังจากมีผู้เผลอนำสาย LAN เส้นเดียวเสียบปลายทั้งสองด้านเข้าที่ Switch ตัวเดียวกัน อาการนี้คือปัญหาใด?',
+      options: ['APIPA Timeout', 'DNS Cache Expired', 'Cable Open Circuit', 'Network Loop (Broadcast Storm)'],
+      ans: 3,
+      exp: 'การเสียบสายย้อนเข้า Switch วนเป็นวงรอบโดยไม่ได้เปิด Spanning Tree (STP) ทำให้เฟรม Broadcast วิ่งวนทวีคูณไม่รู้จบ (Broadcast Storm) จนเครือข่ายล่ม'
+    },
+    {
+      id: 39,
+      unitId: 8,
+      q: 'หากต้องการรีโมตจากเครื่อง Windows เข้าไปบริหารจัดการเครื่อง Ubuntu Linux Server ผ่านหน้าจอ Command Line แบบเข้ารหัสปลอดภัย ควรใช้โปรแกรมและพอร์ตใด?',
+      options: [
+        'Telnet ผ่าน Port 23',
+        'PuTTY (หรือ OpenSSH) ผ่านโปรโตคอล SSH Port 22',
+        'mspaint ผ่าน Port 80',
+        'Disk Cleanup ผ่าน Port 445'
+      ],
+      ans: 1,
+      exp: 'SSH (Secure Shell) บน Port 22 เข้ารหัสข้อมูลคำสั่งและรหัสผ่านทั้งหมด จึงปลอดภัยกว่า Telnet (Port 23) ที่ส่งข้อมูลเป็นข้อความธรรมดา'
+    },
+    {
+      id: 40,
+      unitId: 8,
+      q: 'เมื่อต้องการสั่งให้เครื่อง Windows คืนค่าหมายเลข IP เดิมแล้วขอรับหมายเลข IP ใหม่จาก DHCP Server ทันทีผ่าน Command Prompt ควรใช้คำสั่งคู่ใดตามลำดับ?',
+      options: [
+        'ping /release และ ping /renew',
+        'tracert /stop และ tracert /start',
+        'ipconfig /release และ ipconfig /renew',
+        'nslookup /drop และ nslookup /get'
+      ],
+      ans: 2,
+      exp: 'ipconfig /release ใช้ปลดปล่อย IP เดิมที่เช่าไว้ และ ipconfig /renew ใช้ส่งคำขอรับค่า IP ใหม่จาก DHCP Server ทันที'
+    },
+
+    /* === UNIT 09: ความปลอดภัยในระบบเครือข่าย (ข้อ 41–45) === */
+    {
+      id: 41,
+      unitId: 9,
+      q: 'ในหลักความมั่นคงปลอดภัยสารสนเทศ CIA Triad ข้อ "Integrity" (ความถูกต้องสมบูรณ์ของข้อมูล) หมายถึงข้อใด?',
+      options: [
+        'การเปิดเผยรหัสผ่านให้พนักงานทุกคนใช้ร่วมกัน',
+        'การรับรองว่าข้อมูลไม่ถูกแอบแก้ไข ดัดแปลง หรือทำลายโดยผู้ไม่มีสิทธิ์ระหว่างจัดเก็บหรือรับส่ง',
+        'การปิดเครื่องแม่ข่ายทุกวันราชการเพื่อประหยัดพลังงาน',
+        'การอนุญาตให้ทุกคนดาวน์โหลดฐานข้อมูลลูกค้าได้โดยไม่ต้องล็อกอิน'
+      ],
+      ans: 1,
+      exp: 'Integrity คือการป้องกันไม่ให้ข้อมูลถูกเปลี่ยนแปลงหรือปลอมแปลงโดยไม่ได้รับอนุญาต เพื่อให้ข้อมูลมีความถูกต้องเชื่อถือได้เสมอ'
+    },
+    {
+      id: 42,
+      unitId: 9,
+      q: 'Firewall ประเภทใดที่จดจำและติดตามสถานะของการเชื่อมต่อ (Connection State) ทั้งขาเข้าและขาออก เพื่อตรวจสอบว่าแพ็กเก็ตที่ไหลเข้ามาตรงกับเซสชันที่ร้องขอออกไปจริง?',
+      options: ['Hub Repeater', 'Stateless Cable Tester', 'Unmanaged Layer 2 Switch', 'Stateful Inspection Firewall'],
+      ans: 3,
+      exp: 'Stateful Inspection Firewall บันทึกตารางสถานะการเชื่อมต่อ (State Table) จึงคัดกรองแพ็กเก็ตแปลกปลอมได้แม่นยำและปลอดภัยกว่า Packet Filtering แบบเดิม'
+    },
+    {
+      id: 43,
+      unitId: 9,
+      q: 'ตามหลักมาตรฐานการสำรองข้อมูล "กฎ 3-2-1 (3-2-1 Backup Rule)" เพื่อรับมือภัยคุกคาม Ransomware และภัยพิบัติ ข้อใดอธิบายได้ถูกต้อง?',
+      options: [
+        'เก็บข้อมูลอย่างน้อย 3 ชุด บนสื่อจัดเก็บ 2 ชนิดที่ต่างกัน และแยกเก็บไว้นอกสถานที่หรือออฟไลน์ 1 ชุด',
+        'สำรองข้อมูลปีละ 3 ครั้ง ครั้งละ 2 ไฟล์ ใช้เวลาไม่เกิน 1 นาที',
+        'ตั้งรหัสผ่านยาว 3 ตัวอักษร เปลี่ยนทุก 2 ปี ใช้ร่วมกัน 1 องค์กร',
+        'ติดตั้งโปรแกรม Antivirus 3 ยี่ห้อลงในเครื่องเดียวกันพร้อมกัน'
+      ],
+      ans: 0,
+      exp: 'กฎ 3-2-1 (ข้อมูล 3 ชุด, สื่อ 2 ประเภท, เก็บแยกออฟไลน์/นอกสถานที่ 1 ชุด) ช่วยให้กู้คืนข้อมูลกลับมาได้เสมอแม้เครือข่ายหลักติด Ransomware ทั้งวง'
+    },
+    {
+      id: 44,
+      unitId: 9,
+      q: 'การเปิดใช้งานการยืนยันตัวตนสองปัจจัย (2FA / MFA) เช่น รหัสผ่านร่วมกับรหัส OTP บนสมาร์ตโฟน ช่วยป้องกันความเสี่ยงกรณีใดได้โดยตรงที่สุด?',
+      options: [
+        'ป้องกันฮาร์ดดิสก์เสื่อมสภาพตามอายุการใช้งาน',
+        'ป้องกันกระแสไฟฟ้าลัดวงจรในตู้แร็ก',
+        'ป้องกันผู้บุกรุกเข้าถึงบัญชีได้ แม้รหัสผ่านหลักจะรั่วไหลหรือถูกหลอกถามจากเว็บ Phishing',
+        'ช่วยเพิ่มความเร็วสายสัญญาณ LAN จาก 100 Mbps เป็น 10 Gbps'
+      ],
+      ans: 2,
+      exp: '2FA ต้องใช้สิ่งที่รู้ (รหัสผ่าน) ร่วมกับสิ่งที่มี (อุปกรณ์รับรหัสยืนยัน) จึงสกัดกั้นผู้โจมตีที่มีเพียงรหัสผ่านอย่างเดียวได้อย่างมีประสิทธิภาพ'
+    },
+    {
+      id: 45,
+      unitId: 9,
+      q: 'อุปกรณ์ใดจำเป็นต้องติดตั้งร่วมกับเครื่องเซิร์ฟเวอร์และสวิตช์หลักเพื่อสำรองไฟฟ้าชั่วคราวและป้องกันไฟกระชาก (ภัยคุกคามทางกายภาพ) เมื่อเกิดไฟดับ?',
+      options: ['Patch Panel', 'UPS (Uninterruptible Power Supply)', 'LAN Cable Tester', 'RJ-45 Crimper'],
+      ans: 1,
+      exp: 'UPS (เครื่องสำรองไฟฟ้า) ช่วยจ่ายไฟต่อเนื่องและกรองไฟกระชาก ป้องกันฮาร์ดแวร์และฐานข้อมูลเสียหายเมื่อเกิดไฟฟ้าดับฉับพลัน'
+    },
+
+    /* === UNIT 10: การสร้างบัญชีผู้ใช้และการใช้งาน (ข้อ 46–50) === */
+    {
+      id: 46,
+      unitId: 10,
+      q: 'ตามแนวทางความปลอดภัยของผู้ดูแลระบบ เหตุใดจึงควรปิดการใช้งานบัญชี "Guest" (Guest Account) บนเครื่องคอมพิวเตอร์และเซิร์ฟเวอร์ในองค์กร?',
+      options: [
+        'เพราะบัญชี Guest กินพื้นที่ฮาร์ดดิสก์มากกว่าปกติ 100 เท่า',
+        'เพราะบัญชี Guest ทำให้หน้าจอแสดงผลเป็นสีขาวดำ',
+        'เพราะบัญชี Guest อนุญาตให้ผู้ไม่ระบุตัวตนเข้าใช้งานได้โดยไม่สามารถตรวจสอบย้อนหลัง (Auditing) ได้ว่าใครเป็นผู้กระทำ',
+        'เพราะบัญชี Guest ไม่รองรับการใช้งานเมาส์และแป้นพิมพ์'
+      ],
+      ans: 2,
+      exp: 'การปิดบัญชี Guest บังคับให้ผู้ใช้ทุกคนต้องล็อกอินด้วยบัญชีของตนเอง ทำให้ควบคุมสิทธิ์และตรวจสอบประวัติการใช้งานย้อนหลังได้ชัดเจน'
+    },
+    {
+      id: 47,
+      unitId: 10,
+      q: 'ผู้สอนต้องการตั้งค่าสิทธิ์ NTFS ของโฟลเดอร์ "DropBoxส่งงาน" ให้นักเรียนวางไฟล์งานใหม่ส่งเข้าไปได้ แต่ห้ามเปิดอ่านหรือลบไฟล์ของเพื่อนที่ส่งไว้ก่อนหน้า ควรเน้นสิทธิ์ใด?',
+      options: [
+        'ให้เฉพาะสิทธิ์ Write (เขียน/สร้างไฟล์เพิ่มได้ โดยไม่ให้สิทธิ์ Read และ Modify แก่กลุ่มนักเรียน)',
+        'ให้สิทธิ์ Full Control แก่กลุ่มนักเรียนทุกคน',
+        'ให้เฉพาะสิทธิ์ Read (อ่านอย่างเดียว)',
+        'ตั้งค่า Explicit Deny Full Control แก่ครูผู้สอน'
+      ],
+      ans: 0,
+      exp: 'การกำหนดเฉพาะสิทธิ์ Write (Drop Folder) ช่วยให้นักเรียนนำไฟล์เข้าไปวางส่งได้ โดยไม่สามารถเปิดดู คัดลอก หรือลบงานของเพื่อนคนอื่นได้'
+    },
+    {
+      id: 48,
+      unitId: 10,
+      q: 'สำหรับบัญชีเครื่องจุดบริการค้นหาข้อมูลห้องสมุด (Kiosk) ที่ผู้ดูแลระบบไม่ต้องการให้ผู้ใช้หน้าเครื่องแอบเปลี่ยนรหัสผ่านเอง ควรติ๊กตัวเลือกใดใน User Properties?',
+      options: [
+        'User must change password at next logon',
+        'Account is disabled',
+        'Format drive at logoff',
+        'User cannot change password'
+      ],
+      ans: 3,
+      exp: 'ตัวเลือก User cannot change password ป้องกันไม่ให้ผู้ใช้ทั่วไปสั่งเปลี่ยนรหัสผ่านของบัญชีส่วนกลางนั้นด้วยตนเอง'
+    },
+    {
+      id: 49,
+      unitId: 10,
+      q: 'โฟลเดอร์แชร์ถูกกำหนด Share Permission = Change และกำหนด NTFS Permission ของกลุ่ม Staff = Full Control เมื่อพนักงานกลุ่ม Staff เข้าใช้งานผ่านเครือข่ายจะได้สิทธิ์จริงระดับใด?',
+      options: [
+        'Full Control (เปลี่ยนสิทธิ์ NTFS ของผู้อื่นผ่านเครือข่ายได้ทั้งหมด)',
+        'Change / Modify (อ่าน เขียน แก้ไข ลบไฟล์ได้ แต่เปลี่ยนสิทธิ์ไม่ได้ เพราะยึดสิทธิ์ที่เข้มงวดกว่าระหว่าง Share กับ NTFS)',
+        'Read Only (อ่านได้อย่างเดียว)',
+        'ถูกปฏิเสธไม่ให้เข้าถึงโฟลเดอร์เลย'
+      ],
+      ans: 1,
+      exp: 'เมื่อเข้าถึงผ่านเครือข่าย Windows จะนำ Share Permission และ NTFS Permission มาเปรียบเทียบแล้วบังคับใช้สิทธิ์ที่เข้มงวดกว่า (Change/Modify)'
+    },
+    {
+      id: 50,
+      unitId: 10,
+      q: 'สิทธิ์ NTFS Permission ระดับ "List Folder Contents" มีขอบเขตการอนุญาตตรงกับข้อใด?',
+      options: [
+        'อนุญาตให้แก้ไขเนื้อหาไฟล์และลบโฟลเดอร์ทิ้งได้ทั้งหมด',
+        'อนุญาตให้ยึดความเป็นเจ้าของไฟล์ (Take Ownership) จากผู้ดูแลระบบ',
+        'อนุญาตให้มองเห็นรายชื่อไฟล์และโฟลเดอร์ย่อยที่อยู่ภายในโฟลเดอร์นั้นได้',
+        'บังคับฟอร์แมตพาร์ติชันเป็นระบบไฟล์ FAT16'
+      ],
+      ans: 2,
+      exp: 'List Folder Contents เป็นสิทธิ์สำหรับโฟลเดอร์ที่อนุญาตให้ผู้ใช้เปิดดูรายชื่อไฟล์และโฟลเดอร์ย่อยข้างในได้'
+    }
+  ];
+
   global.GameData = {
     RANKS,
     CLASSES,
@@ -2639,6 +3034,7 @@
     T568A_ORDER,
     T568B_ORDER,
     UNITS,
+    FINAL_EXAM,
     INITIAL_LEADERBOARD,
     ENCYCLOPEDIA_PORTS,
     SKILL_EXERCISES,
