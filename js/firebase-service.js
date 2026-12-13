@@ -1194,24 +1194,78 @@
       }
     },
 
+    async resetStudentPassword(uid, studentId, newPassword) {
+      const pass = String(newPassword || '');
+      if (pass.length < 6) {
+        return { ok: false, error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' };
+      }
+      const cleanSid = sanitizeStudentId(studentId || String(uid || '').replace(/^local_/, ''));
+
+      if (this.isCloud()) {
+        const escapedPass = pass.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        return {
+          ok: false,
+          requiresAdminScript: true,
+          studentId: cleanSid || String(studentId || ''),
+          uid: String(uid || ''),
+          command: `node scripts/manage-student-auth.mjs reset-password ${cleanSid || uid} "${escapedPass}"`,
+          error: 'โหมด Firebase Cloud ไม่สามารถเปลี่ยนรหัสผ่านผู้ใช้อื่นจากหน้าเว็บได้โดยตรง กรุณารันคำสั่ง Admin CLI'
+        };
+      }
+
+      const accounts = this.getLocalAccounts();
+      const key = cleanSid.toLowerCase();
+      let matchedKey = accounts[key] ? key : null;
+      if (!matchedKey && uid) {
+        matchedKey = Object.keys(accounts).find((k) => accounts[k] && accounts[k].uid === uid) || null;
+      }
+      if (!matchedKey || !accounts[matchedKey]) {
+        return { ok: false, error: 'ไม่พบบัญชีนักศึกษานี้ในเครื่อง' };
+      }
+      accounts[matchedKey].passHash = simpleHash(pass);
+      this.saveLocalAccounts(accounts);
+      return { ok: true, mode: 'local', studentId: accounts[matchedKey].studentId || cleanSid };
+    },
+
     async deleteStudentRecord(uid, studentId) {
       if (!uid) return { ok: false, error: 'ไม่พบ UID นักศึกษา' };
+      const cleanSid = sanitizeStudentId(studentId || String(uid).replace(/^local_/, ''));
+
       if (this.isCloud()) {
         try {
           await this.db.collection('students').doc(uid).delete();
-          localStorage.removeItem(LOCAL_BACKUP_PREFIX + uid);
-          return { ok: true };
+          try {
+            await this.deleteStudentSkillSubmissions(uid);
+          } catch (e) { /* non-fatal */ }
+          try {
+            localStorage.removeItem(LOCAL_BACKUP_PREFIX + uid);
+          } catch (e) { /* ignore */ }
+          return {
+            ok: true,
+            mode: 'cloud',
+            authCleanupCommand: `node scripts/manage-student-auth.mjs delete ${cleanSid || uid}`
+          };
         } catch (err) {
           return { ok: false, error: translateFirebaseError(err) };
         }
       }
 
-      const key = sanitizeStudentId(studentId || uid.replace(/^local_/, '')).toLowerCase();
       const accounts = this.getLocalAccounts();
-      if (accounts[key]) {
-        delete accounts[key];
+      const key = cleanSid.toLowerCase();
+      let matchedKey = accounts[key] ? key : null;
+      if (!matchedKey) {
+        matchedKey = Object.keys(accounts).find((k) => accounts[k] && accounts[k].uid === uid) || null;
+      }
+      if (matchedKey && accounts[matchedKey]) {
+        delete accounts[matchedKey];
         this.saveLocalAccounts(accounts);
-        return { ok: true };
+        try {
+          await this.deleteStudentSkillSubmissions(uid);
+        } catch (e) { /* non-fatal */ }
+        try {
+          localStorage.removeItem(LOCAL_BACKUP_PREFIX + uid);
+        } catch (e) { /* ignore */ }
+        return { ok: true, mode: 'local' };
       }
       return { ok: false, error: 'ไม่พบบัญชีนักศึกษา' };
     },

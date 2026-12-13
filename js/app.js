@@ -72,6 +72,7 @@
     teacherSkillSearch: '',
     activeGradingDocId: null,
     teacherActiveTab: 'students',
+    teacherAdminCmdText: '',
     teacherStudentFilter: '',
     teacherStudentRoomFilter: 'all',
     teacherUnitScoreSearch: '',
@@ -1307,6 +1308,17 @@
         } else {
           heroBtn.textContent = '🎓 สอบไฟนอล (50 ข้อ)';
         }
+      }
+      const quickFeBtn = document.getElementById('btn-teacher-quick-fe-lock');
+      if (quickFeBtn) {
+        const feLocked = this.isFinalExamLocked();
+        quickFeBtn.className = `px-btn ${feLocked ? 'px-btn-crimson' : 'px-btn-emerald'} px-btn-sm`;
+        quickFeBtn.textContent = feLocked
+          ? '🔒 ไฟนอล: ล็อกอยู่ (กดปลดล็อก)'
+          : '🔓 ไฟนอล: เปิดสอบอยู่ (กดล็อก)';
+        quickFeBtn.title = feLocked
+          ? 'ขณะนี้ข้อสอบปลายภาค 50 ข้อถูกล็อกอยู่สำหรับนักศึกษา — คลิกเพื่อปลดล็อกเปิดสอบ'
+          : 'ขณะนี้ข้อสอบปลายภาค 50 ข้อเปิดสอบอยู่ — คลิกเพื่อล็อกข้อสอบปลายภาคทันที';
       }
     },
 
@@ -5484,6 +5496,12 @@
           this.cloudQuestions = await FirebaseService.fetchCustomQuestions();
         } catch (e) { /* keep existing */ }
       }
+      if (global.FirebaseService && typeof FirebaseService.fetchFinalExamLocked === 'function') {
+        try {
+          this.finalExamLocked = Boolean(await FirebaseService.fetchFinalExamLocked());
+          try { localStorage.setItem('netquest_final_exam_locked_cache_v1', this.finalExamLocked ? '1' : '0'); } catch (e2) { /* ignore */ }
+        } catch (e) { /* keep existing */ }
+      }
       if (global.FirebaseService && canManageQuestions) {
         try {
           this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
@@ -5522,7 +5540,14 @@
               </span>
               ${this.currentUid ? `<span style="font-size:0.76rem; color:var(--text-muted);">UID: <code>${this.escHtml(this.currentUid)}</code></span>` : ''}
             </div>
-            ${isCloud && this.currentUid ? `<button class="px-btn px-btn-sm" onclick="App.refreshTeacherClaimUI()">🔄 รีเฟรชสิทธิ์ครู</button>` : ''}
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+              ${canManageQuestions ? `
+                <button id="btn-teacher-quick-fe-lock" type="button" class="px-btn ${this.isFinalExamLocked() ? 'px-btn-crimson' : 'px-btn-emerald'} px-btn-sm" onclick="App.toggleFinalExamLockUI()">
+                  ${this.isFinalExamLocked() ? '🔒 ไฟนอล: ล็อกอยู่ (กดปลดล็อก)' : '🔓 ไฟนอล: เปิดสอบอยู่ (กดล็อก)'}
+                </button>
+              ` : ''}
+              ${isCloud && this.currentUid ? `<button class="px-btn px-btn-sm" onclick="App.refreshTeacherClaimUI()">🔄 รีเฟรชสิทธิ์ครู</button>` : ''}
+            </div>
           </div>
 
           <div class="teacher-tabs-bar" role="tablist">
@@ -5580,6 +5605,7 @@
                   <div id="teacher-grade-controls-wrap"></div>
                   <div id="teacher-grade-live-stats"></div>
                 </div>
+                <div id="teacher-admin-cmd-box" class="hidden" style="margin-bottom:10px;"></div>
                 <div id="teacher-students-table-wrap" style="max-height:55vh; overflow:auto;"></div>
               `}
             </div>
@@ -5779,6 +5805,7 @@
         this.renderTeacherStudentsTable();
         this.renderTeacherUnitScoresTable();
       }
+      this.updateFinalExamLockUI();
       document.getElementById('modal-teacher').classList.remove('hidden');
     },
 
@@ -6750,7 +6777,8 @@
               const hasG4 = this.studentHasBadge(s, 'grade4_sure');
               const isRowT = this.isTeacherRow(s);
               const safeUid = this.escHtml(String(s.uid || '').replace(/['"\\]/g, ''));
-              const safeSid = this.escHtml(s.studentId);
+              const safeSid = this.escHtml(String(s.studentId || '').replace(/['"\\]/g, ''));
+              const safeName = this.escHtml(String(s.name || '').replace(/['"\\]/g, ''));
               const bd = this.computeStudentGradeBreakdown(
                 isRowT ? { ...s, _forceFullSkill: true } : s,
                 this.teacherSkillSubmissions
@@ -6792,7 +6820,10 @@
                   <button class="px-btn px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'exp')" title="รีเซ็ตเฉพาะ EXP เป็น 0">🔄 EXP</button>
                   <button class="px-btn px-btn-cyan px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'coins')" title="รีเซ็ตเฉพาะเหรียญ BitCoins เป็น 0">🪙 เหรียญ</button>
                   <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.resetStudentExpUI('${safeUid}', 'full')" title="ล้างสถิติทุกอย่างของนักศึกษาคนนี้ (XP, เลเวล, เหรียญ 0, อุปกรณ์, ด่าน 1-10, ไฟนอล, จิตพิสัย, เหรียญตรา, Arcade และใบงาน)">🧹 ล้างสถิติ</button>
-                  ${s.uid !== this.currentUid ? `<button class="px-btn px-btn-sm" onclick="App.deleteStudentRecordUI('${safeUid}', '${safeSid}')" title="ลบบัญชีนี้ออกจากตาราง">🗑️</button>` : ''}
+                  ${s.uid !== this.currentUid && !isRowT ? `
+                    <button class="px-btn px-btn-amber px-btn-sm" onclick="App.resetStudentPasswordUI('${safeUid}', '${safeSid}', '${safeName}')" title="รีเซ็ตรหัสผ่านของนักศึกษา">🔑 รหัสผ่าน</button>
+                    <button class="px-btn px-btn-crimson px-btn-sm" onclick="App.deleteStudentRecordUI('${safeUid}', '${safeSid}', '${safeName}')" title="ลบข้อมูลการลงทะเบียน คะแนน และใบงานของนักศึกษารายนี้">🗑️ ลบลงทะเบียน</button>
+                  ` : ''}
                 </td>
               </tr>
               `;
@@ -7301,8 +7332,90 @@
       }
     },
 
-    async deleteStudentRecordUI(uid, studentId) {
-      if (!confirm(`ต้องการลบข้อมูลตารางอันดับของรหัส ${studentId} ออกจาก Cloud Firestore หรือไม่?`)) return;
+    showTeacherAdminCommand(title, description, command) {
+      const box = document.getElementById('teacher-admin-cmd-box');
+      if (!box) return;
+      this.teacherAdminCmdText = String(command || '');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="pixel-box pixel-box-gold" style="padding:12px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+            <b style="color:var(--amber); font-size:0.88rem;">${this.escHtml(title)}</b>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="px-btn px-btn-cyan px-btn-sm" onclick="App.copyTeacherAdminCommand()">📋 คัดลอกคำสั่ง</button>
+              <button type="button" class="px-btn px-btn-sm" onclick="App.hideTeacherAdminCommand()">✖ ปิด</button>
+            </div>
+          </div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">${this.escHtml(description)}</div>
+          <pre style="margin:0; padding:8px 10px; background:rgba(15,23,42,0.85); color:#38bdf8; border:1px solid var(--border-dim); border-radius:4px; font-family:var(--font-mono); font-size:0.78rem; overflow-x:auto; white-space:pre-wrap; word-break:break-all;">${this.escHtml(this.teacherAdminCmdText)}</pre>
+        </div>
+      `;
+    },
+
+    hideTeacherAdminCommand() {
+      const box = document.getElementById('teacher-admin-cmd-box');
+      if (box) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+      }
+      this.teacherAdminCmdText = '';
+    },
+
+    async copyTeacherAdminCommand() {
+      if (!this.teacherAdminCmdText) return;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(this.teacherAdminCmdText);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = this.teacherAdminCmdText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        soundFX.playCoin();
+        this.toast('📋 คัดลอกคำสั่ง Admin CLI เรียบร้อยแล้ว! นำไปวางรันใน Terminal ได้เลย');
+      } catch (e) {
+        this.toast('⚠️ ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาลากคลุมคำสั่งเพื่อคัดลอก');
+      }
+    },
+
+    async resetStudentPasswordUI(uid, studentId, name = '') {
+      if (!global.FirebaseService) return;
+      const label = name ? `${name} (${studentId})` : studentId;
+      const newPass = prompt(`🔑 ตั้งรหัสผ่านใหม่ให้ ${label}\nกรุณากรอกรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร):`);
+      if (newPass === null) return;
+      if (String(newPass).length < 6) {
+        soundFX.playPlayerHurt();
+        alert('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+        return;
+      }
+
+      const res = await FirebaseService.resetStudentPassword(uid, studentId, newPass);
+      if (res.ok) {
+        soundFX.playPowerUp();
+        this.toast(`🔑 รีเซ็ตรหัสผ่านของ ${label} เรียบร้อยแล้ว!`);
+        return;
+      }
+      if (res.requiresAdminScript && res.command) {
+        soundFX.playSelect();
+        this.showTeacherAdminCommand(
+          `🔑 คำสั่งรีเซ็ตรหัสผ่าน Firebase Auth สำหรับ ${label}`,
+          'ในโหมด Firebase Cloud เพื่อความปลอดภัยระบบต้องใช้ Firebase Admin SDK ในเครื่องครู — กดคัดลอกคำสั่งด้านล่างแล้วรันใน Terminal ของโฟลเดอร์โปรเจกต์เพื่อเปลี่ยนรหัสผ่านทันที:',
+          res.command
+        );
+        this.toast('📋 สร้างคำสั่งรีเซ็ตรหัสผ่านสำหรับ Admin CLI แล้ว (ดูกล่องคำสั่งด้านบนตาราง)');
+        return;
+      }
+      soundFX.playPlayerHurt();
+      alert(res.error || 'ไม่สามารถรีเซ็ตรหัสผ่านได้');
+    },
+
+    async deleteStudentRecordUI(uid, studentId, name = '') {
+      const label = name ? `${name} (รหัส ${studentId})` : `รหัส ${studentId}`;
+      const msg = `⚠️ ยืนยันการลบข้อมูลการลงทะเบียนของ ${label} หรือไม่?\n\nสิ่งที่จะถูกลบทั้งหมด:\n• ข้อมูลการลงทะเบียนและโปรไฟล์นักศึกษา\n• คะแนนสะสม XP, Lab, Boss, ข้อสอบไฟนอล และคะแนนจิตพิสัยทั้งหมด\n• ใบงานแบบฝึกทักษะที่ส่งไว้ทั้งหมด\n• อันดับในตาราง Leaderboard\n\nการดำเนินการนี้ไม่สามารถย้อนกลับได้`;
+      if (!confirm(msg)) return;
       const res = await FirebaseService.deleteStudentRecord(uid, studentId);
       if (!res.ok) {
         soundFX.playPlayerHurt();
@@ -7310,11 +7423,25 @@
         return;
       }
       this.teacherStudentsList = (this.teacherStudentsList || []).filter((s) => s.uid !== uid);
+      this.teacherSkillSubmissions = (this.teacherSkillSubmissions || []).filter((sub) => sub.uid !== uid);
+      if (this.activeGradingDocId && String(this.activeGradingDocId).startsWith(`${uid}_u`)) {
+        this.activeGradingDocId = null;
+        const graderBox = document.getElementById('teacher-skill-grader');
+        if (graderBox) graderBox.classList.add('hidden');
+      }
       this.syncLocalLeaderboardAfterTeacherEdit([], studentId);
       this.renderTeacherStudentsTable();
+      this.renderTeacherSkillsTable();
       this.renderTeacherUnitScoresTable();
       soundFX.playSelect();
-      this.toast(`🗑️ ลบข้อมูลของ ${studentId} ออกจากฐานข้อมูลแล้ว`);
+      this.toast(`🗑️ ลบข้อมูลการลงทะเบียน คะแนน และใบงานของ ${label} เรียบร้อยแล้ว`);
+      if (res.authCleanupCommand) {
+        this.showTeacherAdminCommand(
+          `🗑️ คำสั่งลบบัญชี Login (Firebase Auth) ของ ${label}`,
+          'ระบบลบข้อมูลโปรไฟล์ คะแนน และใบงานบน Cloud Firestore เรียบร้อยแล้ว — หากต้องการลบบัญชี Login ใน Firebase Auth ด้วย (เพื่อให้นักศึกษาลงทะเบียนรหัสเดิมใหม่ได้) ให้รันคำสั่งด้านล่างใน Terminal:',
+          res.authCleanupCommand
+        );
+      }
     },
 
     async refreshTeacherClaimUI() {
