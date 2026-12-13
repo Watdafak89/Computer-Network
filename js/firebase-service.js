@@ -614,6 +614,9 @@
         const cloudList = [];
         snap.forEach((doc) => {
           const d = doc.data();
+          if (doc.id === '__final_exam_lock__' || (d && d.q === '__SYSTEM_FINAL_EXAM_LOCK__')) {
+            return;
+          }
           if (d && d.q && Array.isArray(d.options)) {
             cloudList.push({ id: doc.id, ...d });
           }
@@ -1296,6 +1299,91 @@
       }
       try { localStorage.setItem(LOCAL_LOCK_KEY, JSON.stringify(normalized)); } catch (e) { /* ignore */ }
       return { ok: true, lockedUnits: normalized };
+    },
+
+    /* ---------------- FINAL EXAM LOCK (SENTINEL DOC IN customQuestions) ---------------- */
+    async fetchFinalExamLocked() {
+      const LOCAL_FE_LOCK_KEY = 'netquest_final_exam_locked_v1';
+      if (this.isCloud() && this.db && this.auth && this.auth.currentUser) {
+        try {
+          const doc = await this.db.collection('customQuestions').doc('__final_exam_lock__').get();
+          const locked = Boolean(doc.exists);
+          try { localStorage.setItem(LOCAL_FE_LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
+          return locked;
+        } catch (err) {
+          console.warn('[NetQuest] fetchFinalExamLocked fallback:', err);
+        }
+      }
+      try {
+        return localStorage.getItem(LOCAL_FE_LOCK_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    },
+
+    subscribeFinalExamLock(callback) {
+      if (this._unsubFinalExamLock) {
+        try { this._unsubFinalExamLock(); } catch (e) { /* ignore */ }
+        this._unsubFinalExamLock = null;
+      }
+      if (!this.isCloud() || !this.db || !this.auth || !this.auth.currentUser) return;
+      const LOCAL_FE_LOCK_KEY = 'netquest_final_exam_locked_v1';
+      this._unsubFinalExamLock = this.db.collection('customQuestions').doc('__final_exam_lock__').onSnapshot(
+        (doc) => {
+          const locked = Boolean(doc.exists);
+          try { localStorage.setItem(LOCAL_FE_LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
+          if (typeof callback === 'function') callback(locked);
+        },
+        (err) => {
+          console.warn('[NetQuest] subscribeFinalExamLock error:', err);
+        }
+      );
+    },
+
+    unsubscribeFinalExamLock() {
+      if (this._unsubFinalExamLock) {
+        try { this._unsubFinalExamLock(); } catch (e) { /* ignore */ }
+        this._unsubFinalExamLock = null;
+      }
+    },
+
+    async saveFinalExamLocked(locked) {
+      const LOCAL_FE_LOCK_KEY = 'netquest_final_exam_locked_v1';
+      const isLocked = Boolean(locked);
+      if (this.isCloud()) {
+        const user = this.auth && this.auth.currentUser;
+        if (!user) {
+          return { ok: false, error: 'กรุณาเข้าสู่ระบบด้วยบัญชีครูผู้สอนก่อน' };
+        }
+        try {
+          const tokenRes = await user.getIdTokenResult();
+          if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
+            return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่ล็อก/ปลดล็อกข้อสอบปลายภาคได้' };
+          }
+          const ref = this.db.collection('customQuestions').doc('__final_exam_lock__');
+          if (isLocked) {
+            const snap = await ref.get();
+            if (!snap.exists) {
+              await ref.set({
+                unitId: 10,
+                q: '__SYSTEM_FINAL_EXAM_LOCK__',
+                options: ['LOCKED', '-', '-', '-'],
+                ans: 0,
+                exp: 'system_setting',
+                createdAtServer: global.firebase.firestore.FieldValue.serverTimestamp()
+              });
+            }
+          } else {
+            await ref.delete();
+          }
+          try { localStorage.setItem(LOCAL_FE_LOCK_KEY, isLocked ? '1' : '0'); } catch (e) { /* ignore */ }
+          return { ok: true, locked: isLocked };
+        } catch (err) {
+          return { ok: false, error: translateFirebaseError(err) };
+        }
+      }
+      try { localStorage.setItem(LOCAL_FE_LOCK_KEY, isLocked ? '1' : '0'); } catch (e) { /* ignore */ }
+      return { ok: true, locked: isLocked };
     },
 
     /* ---------------- SKILL SUBMISSIONS & TEACHER GRADING ---------------- */

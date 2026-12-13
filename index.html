@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=19" />
 </head>
 <body>
   <div class="pixel-bg-grid"></div>
@@ -55,8 +55,7 @@
       <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.openRelaxTank()" title="โหมดรีแล็ค: เกมรถถัง Battle City 1990">🎮 รีแล็ค</button>
       <button class="px-btn px-btn-sm" onclick="App.openEncyclopedia()">📖 คัมภีร์</button>
       <button class="px-btn px-btn-sm" onclick="App.openLeaderboard()">🏆 อันดับ</button>
-      <button class="px-btn px-btn-amber px-btn-sm" onclick="App.openFinalExamModal()" title="สอบปลายภาค 50 ข้อ (รวมคิดเกรดรายวิชา)">🎓 สอบไฟนอล</button>
-      <button class="px-btn px-btn-emerald px-btn-sm" onclick="App.openCertificate()">📜 เกียรติบัตร</button>
+      <button id="btn-hud-final-exam" class="px-btn px-btn-amber px-btn-sm" onclick="App.openFinalExamModal()" title="สอบปลายภาค 50 ข้อ (รวมคิดเกรดรายวิชา)">🎓 สอบไฟนอล</button>
       <button id="btn-teacher-menu" class="px-btn px-btn-sm hidden" onclick="App.openTeacherModal()">👨‍🏫 ครู</button>
       <button id="btn-sfx" class="px-btn px-btn-sm" onclick="App.toggleSFX()" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 SFX</button>
       <button id="btn-bgm" class="px-btn px-btn-sm" onclick="App.toggleBGM()" title="เปิด/ปิดดนตรี 8-Bit">🎵 BGM</button>
@@ -86,12 +85,12 @@
           <h1 class="pixel-title" style="font-size:1.45rem; color:#fff;">กอบกู้อาณาจักรไซเบอร์ทั้ง 10 หน่วย!</h1>
           <p style="color:var(--text-muted); font-size:0.95rem;">
             สวมบทบาทช่างเทคนิคเครือข่ายฝึกหัด ฝึกทักษะปฏิบัติในห้อง <b>Pixel Lab Simulator</b> ครบ 10 หน่วย 
-            แล้วตะลุยดวล <b>Boss Battle 16-Bit</b> สะสม XP, BitCoins, อุปกรณ์เทพ และเหรียญตราเพื่อรับเกียรติบัตรส่งครู!
+            แล้วตะลุยดวล <b>Boss Battle 16-Bit</b> สะสม XP, BitCoins, อุปกรณ์เทพ และเหรียญตราเพื่อเก็บคะแนนและพิชิตเกรด 4!
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <button class="px-btn px-btn-emerald" onclick="App.continueNextUnit()">⚔️ ลุยด่านถัดไปทันที</button>
             <button class="px-btn px-btn-crimson" onclick="App.openBossPreview()">👾 ดูคลังบอส</button>
-            <button class="px-btn px-btn-amber" onclick="App.openFinalExamModal()">🎓 สอบไฟนอล (50 ข้อ)</button>
+            <button id="btn-hero-final-exam" class="px-btn px-btn-amber" onclick="App.openFinalExamModal()">🎓 สอบไฟนอล (50 ข้อ)</button>
             <span id="hero-equip-summary" style="font-size:0.82rem; color:var(--cyan);"></span>
           </div>
         </div>
@@ -321,20 +320,6 @@
     </div>
   </div>
 
-  <!-- MODAL: CERTIFICATE -->
-  <div id="modal-certificate" class="modal-backdrop hidden">
-    <div class="modal-box" style="max-width:920px;">
-      <div class="modal-header">
-        <h2 class="pixel-title" style="color:var(--emerald);">📜 เกียรติบัตรและใบรายงานผลการเรียนรู้</h2>
-        <div style="display:flex; gap:8px;">
-          <button class="px-btn px-btn-amber px-btn-sm" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF ส่งครู</button>
-          <button class="px-btn px-btn-sm" onclick="App.closeModal('modal-certificate')">✖ ปิด</button>
-        </div>
-      </div>
-      <div id="certificate-print-area" class="certificate-sheet"></div>
-    </div>
-  </div>
-
   <!-- MODAL: BOSS GALLERY PREVIEW -->
   <div id="modal-boss-gallery" class="modal-backdrop hidden">
     <div class="modal-box">
@@ -463,8 +448,8 @@
   <script src="js/sound.js?v=2"></script>
   <script src="js/data.js?v=20"></script>
   <script src="js/firebase-config.js?v=2"></script>
-  <script src="js/firebase-service.js?v=16"></script>
+  <script src="js/firebase-service.js?v=17"></script>
   <script src="js/battle-city.js?v=8"></script>
-  <script src="js/app.js?v=39"></script>
+  <script src="js/app.js?v=41"></script>
 </body>
 </html>

@@ -1257,43 +1257,11 @@ body.crt-active::after {
   .main-container,
   .toast-container,
   .site-footer,
-  .modal-backdrop:not(#modal-certificate) {
-    display: none !important;
-  }
-  body.printing-skill #modal-certificate {
+  .modal-backdrop {
     display: none !important;
   }
   body:not(.printing-skill) #skill-print-area {
     display: none !important;
-  }
-  body:not(.printing-skill) #modal-certificate {
-    display: block !important;
-    position: static !important;
-    inset: auto !important;
-    background: transparent !important;
-    padding: 0 !important;
-    overflow: visible !important;
-  }
-  body:not(.printing-skill) #modal-certificate .modal-box {
-    max-width: 100% !important;
-    max-height: none !important;
-    overflow: visible !important;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-  }
-  body:not(.printing-skill) #modal-certificate .modal-header {
-    display: none !important;
-  }
-  body:not(.printing-skill) #certificate-print-area {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    border: 6px double #b45309 !important;
-    box-shadow: none !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
   }
   body.printing-skill #skill-print-area {
     display: block !important;
@@ -2235,11 +2203,164 @@ body.light-mode .boss-overkill-banner {
 }
 
 #modal-teacher #teacher-skills-table-wrap {
-  max-height: clamp(240px, 34vh, 420px) !important;
+  max-height: clamp(280px, 52vh, 600px) !important;
 }
 
 #modal-teacher #teacher-students-table-wrap {
-  max-height: clamp(320px, 46vh, 580px) !important;
+  max-height: clamp(340px, 56vh, 660px) !important;
+}
+
+/* Teacher Top Status & 5-Tab Navigation Bar */
+.teacher-top-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #0b1224;
+  border: 2px solid #334155;
+  font-size: 0.86rem;
+}
+
+.teacher-tabs-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  background: rgba(11, 18, 36, 0.97);
+  border: 2px solid var(--cyan);
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.6);
+}
+
+.teacher-tab-btn {
+  flex: 1 1 155px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: #162038;
+  border: 2px solid #334155;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+}
+
+.teacher-tab-btn:hover:not(:disabled) {
+  background: #1e2d4f;
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+
+.teacher-tab-btn.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #020617, 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.teacher-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  background: #f59e0b;
+  color: #0b1020;
+  border: 1px solid #fef08a;
+}
+
+.teacher-tab-btn.active .teacher-tab-badge {
+  background: #fde047;
+  color: #0b1020;
+  border-color: #ffffff;
+}
+
+.teacher-tab-panel {
+  display: block;
+  animation: teacherTabFade 0.14s ease;
+}
+
+#teacher-body:has(.teacher-tab-panel.active) .teacher-tab-panel:not(.active) {
+  display: none;
+}
+
+@keyframes teacherTabFade {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+body.light-mode .teacher-top-status,
+body.light-theme .teacher-top-status {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+body.light-mode .teacher-tabs-bar,
+body.light-theme .teacher-tabs-bar {
+  background: rgba(248, 250, 252, 0.98);
+  border-color: #0284c7;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+body.light-mode .teacher-tab-btn,
+body.light-theme .teacher-tab-btn {
+  background: #ffffff;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+body.light-mode .teacher-tab-btn:hover:not(:disabled),
+body.light-theme .teacher-tab-btn:hover:not(:disabled) {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0f172a;
+}
+
+body.light-mode .teacher-tab-btn.active,
+body.light-theme .teacher-tab-btn.active {
+  background: #0284c7;
+  border-color: #0369a1;
+  color: #ffffff;
+  box-shadow: 0 2px 0 #075985;
+}
+
+body.light-mode .teacher-tab-badge,
+body.light-theme .teacher-tab-badge {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #d97706;
+}
+
+body.light-mode .teacher-tab-btn.active .teacher-tab-badge,
+body.light-theme .teacher-tab-btn.active .teacher-tab-badge {
+  background: #fef08a;
+  color: #713f12;
+  border-color: #ffffff;
+}
+
+body.light-mode .teacher-tab-panel,
+body.light-theme .teacher-tab-panel {
+  color: #0f172a;
 }
 
 #modal-teacher .pixel-table thead th {
