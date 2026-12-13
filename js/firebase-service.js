@@ -614,7 +614,7 @@
         const cloudList = [];
         snap.forEach((doc) => {
           const d = doc.data();
-          if (doc.id === '__final_exam_lock__' || (d && d.q === '__SYSTEM_FINAL_EXAM_LOCK__')) {
+          if (doc.id === 'sys_final_exam_lock' || (d && d.q === '__SYSTEM_FINAL_EXAM_LOCK__')) {
             return;
           }
           if (d && d.q && Array.isArray(d.options)) {
@@ -1360,7 +1360,7 @@
       const LOCAL_FE_LOCK_KEY = 'netquest_final_exam_locked_v1';
       if (this.isCloud() && this.db && this.auth && this.auth.currentUser) {
         try {
-          const doc = await this.db.collection('customQuestions').doc('__final_exam_lock__').get();
+          const doc = await this.db.collection('customQuestions').doc('sys_final_exam_lock').get();
           const locked = Boolean(doc.exists);
           try { localStorage.setItem(LOCAL_FE_LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
           return locked;
@@ -1382,7 +1382,7 @@
       }
       if (!this.isCloud() || !this.db || !this.auth || !this.auth.currentUser) return;
       const LOCAL_FE_LOCK_KEY = 'netquest_final_exam_locked_v1';
-      this._unsubFinalExamLock = this.db.collection('customQuestions').doc('__final_exam_lock__').onSnapshot(
+      this._unsubFinalExamLock = this.db.collection('customQuestions').doc('sys_final_exam_lock').onSnapshot(
         (doc) => {
           const locked = Boolean(doc.exists);
           try { localStorage.setItem(LOCAL_FE_LOCK_KEY, locked ? '1' : '0'); } catch (e) { /* ignore */ }
@@ -1414,7 +1414,7 @@
           if (!tokenRes || !tokenRes.claims || tokenRes.claims.teacher !== true) {
             return { ok: false, error: 'เฉพาะบัญชีครูผู้สอนที่มีสิทธิ์ teacher: true เท่านั้นที่ล็อก/ปลดล็อกข้อสอบปลายภาคได้' };
           }
-          const ref = this.db.collection('customQuestions').doc('__final_exam_lock__');
+          const ref = this.db.collection('customQuestions').doc('sys_final_exam_lock');
           if (isLocked) {
             const snap = await ref.get();
             if (!snap.exists) {
