@@ -66,6 +66,8 @@
     courseDataReady: false,
     teacherStudentsList: [],
     teacherSkillSubmissions: [],
+    teacherAccountDirectory: [],
+    teacherStudentsLoadError: '',
     teacherSkillFilterUnit: 'all',
     teacherSkillFilterRoom: 'all',
     teacherSkillFilterStatus: 'all',
@@ -5488,16 +5490,22 @@
         } catch (e) { /* keep existing */ }
       }
       if (global.FirebaseService && canManageQuestions) {
-        try {
-          this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
-          this.teacherSkillSubmissions = await FirebaseService.fetchAllSkillSubmissionsForTeacher();
-        } catch (e) {
-          this.teacherStudentsList = [];
-          this.teacherSkillSubmissions = [];
-        }
+        const [stuRes, skillRes, dirRes] = await Promise.allSettled([
+          FirebaseService.fetchAllStudentsForTeacher(),
+          FirebaseService.fetchAllSkillSubmissionsForTeacher(),
+          typeof FirebaseService.fetchAccountDirectoryForTeacher === 'function'
+            ? FirebaseService.fetchAccountDirectoryForTeacher()
+            : Promise.resolve([])
+        ]);
+        this.teacherStudentsList = stuRes.status === 'fulfilled' && Array.isArray(stuRes.value) ? stuRes.value : [];
+        this.teacherSkillSubmissions = skillRes.status === 'fulfilled' && Array.isArray(skillRes.value) ? skillRes.value : [];
+        this.teacherAccountDirectory = dirRes.status === 'fulfilled' && Array.isArray(dirRes.value) ? dirRes.value : [];
+        this.teacherStudentsLoadError = FirebaseService.lastFetchStudentsError || (stuRes.status === 'rejected' ? String(stuRes.reason || 'โหลดรายชื่อไม่สำเร็จ') : '');
       } else {
         this.teacherStudentsList = [];
         this.teacherSkillSubmissions = [];
+        this.teacherAccountDirectory = [];
+        this.teacherStudentsLoadError = '';
       }
       const customList = isCloud
         ? (this.cloudQuestions || [])
@@ -5590,6 +5598,19 @@
                   <div id="teacher-grade-live-stats"></div>
                 </div>
                 <div id="teacher-admin-cmd-box" class="hidden" style="margin-bottom:10px;"></div>
+                <div class="pixel-box" style="padding:10px 12px; margin-bottom:10px; background:rgba(15,23,42,0.55); border-color:rgba(250,204,21,0.45);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div style="font-size:0.8rem;">
+                      <b style="color:var(--amber);">🔓 ปลดล็อกรหัสนักศึกษาที่ค้างในระบบ</b>
+                      <span style="color:var(--text-muted);"> — สำหรับกรณีนักศึกษาลืมรหัส สมัครใหม่แล้วขึ้นว่า "มีในระบบแล้ว" แต่ไม่มีชื่อในตารางด้านล่าง</span>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                      <input id="teacher-unlock-sid" class="px-input" style="width:190px; padding:5px 8px; font-size:0.8rem;" placeholder="กรอกรหัสนักศึกษา เช่น 6720901005" onkeydown="if(event.key==='Enter') App.unlockOrphanStudentIdUI()" />
+                      <button type="button" class="px-btn px-btn-amber px-btn-sm" onclick="App.unlockOrphanStudentIdUI()">🔓 ปลดล็อกให้สมัครใหม่</button>
+                    </div>
+                  </div>
+                  <div id="teacher-orphan-directory-wrap" style="margin-top:6px;"></div>
+                </div>
                 <div id="teacher-students-table-wrap" style="max-height:55vh; overflow:auto;"></div>
               `}
             </div>
@@ -6722,8 +6743,14 @@
         `;
       }
 
+      this.renderTeacherOrphanDirectory();
+
       if (filtered.length === 0) {
-        wrap.innerHTML = `<div style="padding:12px; text-align:center; color:var(--text-muted); font-size:0.85rem;">ไม่พบรายชื่อนักศึกษาที่ค้นหา</div>`;
+        if (this.teacherStudentsLoadError && allList.length === 0) {
+          wrap.innerHTML = `<div style="padding:14px; text-align:center; color:#f87171; font-size:0.85rem;">⚠️ โหลดรายชื่อนักศึกษาจากฐานข้อมูลไม่สำเร็จ: ${this.escHtml(this.teacherStudentsLoadError)} <button class="px-btn px-btn-sm" style="margin-left:8px;" onclick="App.reloadTeacherStudentsUI()">🔄 ลองใหม่</button></div>`;
+        } else {
+          wrap.innerHTML = `<div style="padding:12px; text-align:center; color:var(--text-muted); font-size:0.85rem;">ไม่พบรายชื่อนักศึกษาที่ค้นหา</div>`;
+        }
         return;
       }
 
@@ -7156,13 +7183,122 @@
       } catch (e) { /* ignore */ }
     },
 
+    renderTeacherOrphanDirectory() {
+      const wrap = document.getElementById('teacher-orphan-directory-wrap');
+      if (!wrap) return;
+      const dirList = Array.isArray(this.teacherAccountDirectory) ? this.teacherAccountDirectory : [];
+      if (dirList.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      const activeUids = new Set((this.teacherStudentsList || []).map((s) => String(s.uid || '')));
+      const activeSids = new Set((this.teacherStudentsList || []).map((s) => String(s.studentId || '').trim().toLowerCase()));
+      const orphans = dirList.filter((d) => {
+        if (!d) return false;
+        const sidKey = String(d.studentId || d.id || '').trim().toLowerCase();
+        if (d.status === 'deleted') return true;
+        if (d.activeUid && !activeUids.has(String(d.activeUid))) return true;
+        if (sidKey && !activeSids.has(sidKey)) return true;
+        return false;
+      });
+      if (orphans.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = `
+        <div style="font-size:0.76rem; color:var(--text-muted); padding-top:6px; border-top:1px dashed rgba(148,163,184,0.28);">
+          <div style="margin-bottom:4px; color:var(--cyan); font-weight:700;">📂 รายการใน Directory ที่รอลงทะเบียนใหม่ / ไม่พบในตารางนักศึกษา (${orphans.length} รหัส):</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${orphans.map((d) => {
+              const sid = String(d.studentId || d.id || '');
+              const safeSid = this.escHtml(sid.replace(/['"\\]/g, ''));
+              const statusBadge = d.status === 'deleted'
+                ? `<span style="color:var(--emerald);">พร้อมสมัครใหม่ (slot v${d.authSlot || 1})</span>`
+                : `<span style="color:var(--amber);">ค้าง/ไม่พบโปรไฟล์ (slot v${d.authSlot || 0})</span>`;
+              return `
+                <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 7px; background:rgba(15,23,42,0.8); border:1px solid var(--border-dim); border-radius:4px;">
+                  <code>${this.escHtml(sid)}</code> ${statusBadge}
+                  <button type="button" class="px-btn px-btn-amber px-btn-sm" style="padding:2px 6px; font-size:0.7rem;" onclick="App.unlockOrphanStudentIdUI('${safeSid}')">🔓 ปลดล็อกซ้ำ</button>
+                </span>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    },
+
+    async unlockOrphanStudentIdUI(presetSid = '') {
+      if (!global.FirebaseService || typeof FirebaseService.unlockStudentIdForReRegister !== 'function') return;
+      const inp = document.getElementById('teacher-unlock-sid');
+      const rawSid = String(presetSid || (inp ? inp.value : '') || '').trim();
+      if (!rawSid) {
+        soundFX.playPlayerHurt();
+        alert('กรุณากรอกรหัสนักศึกษาที่ต้องการปลดล็อกก่อน');
+        if (inp) inp.focus();
+        return;
+      }
+
+      const normSid = rawSid.toLowerCase();
+      const existing = (this.teacherStudentsList || []).find(
+        (s) => String(s.studentId || '').trim().toLowerCase() === normSid
+      );
+      if (existing) {
+        soundFX.playSelect();
+        this.teacherStudentRoomFilter = 'all';
+        this.teacherStudentFilter = existing.studentId || rawSid;
+        const roomSel = document.getElementById('teacher-student-room');
+        if (roomSel) roomSel.value = 'all';
+        const searchInp = document.getElementById('teacher-student-search');
+        if (searchInp) searchInp.value = this.teacherStudentFilter;
+        this.renderTeacherStudentsTable();
+        this.toast(`ℹ️ พบรหัส ${existing.studentId} (${existing.name}) อยู่ในตารางแล้ว — สามารถกดปุ่ม "🔑 รหัสผ่าน" หรือ "🗑️ ลบลงทะเบียน" ที่แถวของนักศึกษาได้ทันที`);
+        return;
+      }
+
+      const okConfirm = confirm(
+        `🔓 ยืนยันการปลดล็อกรหัสนักศึกษา "${rawSid}" เพื่อให้ลงทะเบียนใหม่หรือไม่?\n\n` +
+        `• ระบบจะเลื่อนช่องบัญชี (Account Slot) ของรหัส "${rawSid}" เป็นสถานะพร้อมสมัครใหม่\n` +
+        `• นักศึกษาจะสามารถกดแท็บ "ลงทะเบียนนักศึกษาใหม่" ด้วยรหัส "${rawSid}" และตั้งรหัสผ่านใหม่ได้ทันทีโดยไม่ติดคำว่า "มีในระบบแล้ว"`
+      );
+      if (!okConfirm) return;
+
+      const res = await FirebaseService.unlockStudentIdForReRegister(rawSid);
+      if (!res.ok) {
+        soundFX.playPlayerHurt();
+        alert(res.error || 'ไม่สามารถปลดล็อกรหัสนักศึกษาได้');
+        return;
+      }
+
+      if (inp && !presetSid) inp.value = '';
+      if (typeof FirebaseService.fetchAccountDirectoryForTeacher === 'function') {
+        try {
+          this.teacherAccountDirectory = await FirebaseService.fetchAccountDirectoryForTeacher();
+        } catch (e) { /* keep existing */ }
+      }
+      this.renderTeacherOrphanDirectory();
+      soundFX.playPowerUp();
+      this.toast(`🔓 ปลดล็อกรหัส ${res.studentId || rawSid} เรียบร้อยแล้ว! นักศึกษาสามารถกดแท็บ "ลงทะเบียนนักศึกษาใหม่" ด้วยรหัสเดิมได้ทันที`);
+    },
+
     async reloadTeacherStudentsUI() {
       soundFX.playSelect();
       if (global.FirebaseService) {
-        this.teacherStudentsList = await FirebaseService.fetchAllStudentsForTeacher();
+        const [stuRes, dirRes] = await Promise.allSettled([
+          FirebaseService.fetchAllStudentsForTeacher(),
+          typeof FirebaseService.fetchAccountDirectoryForTeacher === 'function'
+            ? FirebaseService.fetchAccountDirectoryForTeacher()
+            : Promise.resolve([])
+        ]);
+        this.teacherStudentsList = stuRes.status === 'fulfilled' && Array.isArray(stuRes.value) ? stuRes.value : [];
+        this.teacherAccountDirectory = dirRes.status === 'fulfilled' && Array.isArray(dirRes.value) ? dirRes.value : [];
+        this.teacherStudentsLoadError = FirebaseService.lastFetchStudentsError || (stuRes.status === 'rejected' ? String(stuRes.reason || 'โหลดรายชื่อไม่สำเร็จ') : '');
         this.renderTeacherStudentsTable();
         this.renderTeacherUnitScoresTable();
-        this.toast('🔄 โหลดรายชื่อและ EXP นักศึกษาล่าสุดแล้ว');
+        if (this.teacherStudentsLoadError) {
+          this.toast(`⚠️ โหลดรายชื่อไม่สำเร็จ: ${this.teacherStudentsLoadError}`);
+        } else {
+          this.toast(`🔄 โหลดรายชื่อนักศึกษาล่าสุดแล้ว (${this.teacherStudentsList.length} บัญชี)`);
+        }
       }
     },
 
@@ -7331,10 +7467,28 @@
         return;
       }
 
-      const res = await FirebaseService.resetStudentPassword(uid, studentId, newPass);
+      const target = (this.teacherStudentsList || []).find((s) => String(s.uid) === String(uid)) || null;
+      const res = await FirebaseService.resetStudentPassword(uid, studentId, newPass, target);
       if (res.ok) {
+        if (res.updatedDoc) {
+          const idx = (this.teacherStudentsList || []).findIndex((s) => String(s.uid) === String(uid));
+          if (idx >= 0) this.teacherStudentsList[idx] = res.updatedDoc;
+          if (res.newUid && res.newUid !== uid) {
+            this.teacherSkillSubmissions = (this.teacherSkillSubmissions || []).map((sub) => (
+              sub && String(sub.uid) === String(uid)
+                ? { ...sub, uid: res.newUid, id: `${res.newUid}_u${sub.unitId}` }
+                : sub
+            ));
+          }
+          if (typeof FirebaseService.fetchAccountDirectoryForTeacher === 'function') {
+            try { this.teacherAccountDirectory = await FirebaseService.fetchAccountDirectoryForTeacher(); } catch (e) { /* ignore */ }
+          }
+          this.renderTeacherStudentsTable();
+          this.renderTeacherSkillsTable();
+          this.renderTeacherUnitScoresTable();
+        }
         soundFX.playPowerUp();
-        this.toast(`🔑 รีเซ็ตรหัสผ่านของ ${label} เรียบร้อยแล้ว!`);
+        this.toast(`🔑 รีเซ็ตรหัสผ่านของ ${label} เรียบร้อยแล้ว! นักศึกษาสามารถเข้าสู่ระบบด้วยรหัสผ่านใหม่ได้ทันที`);
         return;
       }
       if (res.requiresAdminScript && res.command) {
@@ -7369,11 +7523,18 @@
         if (graderBox) graderBox.classList.add('hidden');
       }
       this.syncLocalLeaderboardAfterTeacherEdit([], studentId);
+      if (typeof FirebaseService.fetchAccountDirectoryForTeacher === 'function') {
+        try { this.teacherAccountDirectory = await FirebaseService.fetchAccountDirectoryForTeacher(); } catch (e) { /* ignore */ }
+      }
       this.renderTeacherStudentsTable();
       this.renderTeacherSkillsTable();
       this.renderTeacherUnitScoresTable();
       soundFX.playSelect();
-      this.toast(`🗑️ ลบข้อมูลการลงทะเบียน คะแนน และใบงานของ ${label} เรียบร้อยแล้ว`);
+      if (res.unlockedForReRegister) {
+        this.toast(`🗑️ ลบการลงทะเบียนของ ${label} และปลดล็อกรหัสให้ลงทะเบียนใหม่ได้ทันทีแล้ว`);
+      } else {
+        this.toast(`🗑️ ลบข้อมูลการลงทะเบียน คะแนน และใบงานของ ${label} เรียบร้อยแล้ว`);
+      }
       if (res.authCleanupCommand) {
         this.showTeacherAdminCommand(
           `🗑️ คำสั่งลบบัญชี Login (Firebase Auth) ของ ${label}`,
